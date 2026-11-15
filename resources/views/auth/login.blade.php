@@ -9,6 +9,7 @@
 <body>
     <main class="contenedor">
         <div class="tarjeta">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
             <p class="institucion">IHER · Choluteca</p>
             <h1>Iniciar sesión</h1>
             <p>Ingrese sus credenciales para acceder al sistema de tesorería.</p>

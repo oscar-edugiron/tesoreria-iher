@@ -1,8 +1,16 @@
+/* Colores tomados del logo del IHER: negro, amarillo sol y blanco. */
 :root {
+    --negro: #111111;
+    --amarillo: #fdb913;
+    --amarillo-suave: #fff4d1;
+    --fondo: #f6f5f1;
+    --borde: #d6d3cb;
+    --borde-campo: #8a877f;
+
     color-scheme: light;
     font-family: Arial, sans-serif;
-    color: #1e293b;
-    background: #f1f5f9;
+    color: var(--negro);
+    background: var(--fondo);
 }
 
 * {
@@ -25,19 +33,51 @@ body {
     width: 100%;
     max-width: 28rem;
     padding: 2rem;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--borde);
+    border-top: 0.35rem solid var(--amarillo);
     border-radius: 0.5rem;
     background: #fff;
 }
 
+.logo {
+    display: block;
+    width: 11rem;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto 1.25rem;
+}
+
 .institucion {
-    color: #1d4e89;
+    display: inline-block;
+    margin-top: 0;
+    padding-left: 0.6rem;
+    border-left: 0.3rem solid var(--amarillo);
+    color: var(--negro);
     font-weight: bold;
+    letter-spacing: 0.03em;
 }
 
 h1 {
     margin-top: 0;
     font-size: 1.5rem;
+}
+
+a {
+    color: var(--negro);
+    font-weight: bold;
+    text-decoration-color: var(--amarillo);
+    text-decoration-thickness: 0.15em;
+    text-underline-offset: 0.2em;
+}
+
+a:hover {
+    background: var(--amarillo-suave);
+}
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--negro);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--amarillo);
 }
 
 .campo {
@@ -58,18 +98,22 @@ input, select, button {
 }
 
 input, select {
-    border: 1px solid #94a3b8;
+    border: 1px solid var(--borde-campo);
+    background: #fff;
+    color: var(--negro);
 }
 
 button {
-    border: 0;
-    background: #1d4e89;
+    border: 2px solid var(--negro);
+    background: var(--negro);
     color: #fff;
+    font-weight: bold;
     cursor: pointer;
 }
 
 button:hover {
-    background: #163c69;
+    background: var(--amarillo);
+    color: var(--negro);
 }
 
 .error {
@@ -82,7 +126,8 @@ button:hover {
     margin: 2rem auto;
     padding: 1.5rem;
     background: #fff;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--borde);
+    border-top: 0.35rem solid var(--amarillo);
     border-radius: 0.5rem;
 }
 
@@ -99,7 +144,16 @@ table {
 th, td {
     padding: 0.75rem;
     text-align: left;
-    border-bottom: 1px solid #cbd5e1;
+    border-bottom: 1px solid var(--borde);
+}
+
+th {
+    background: var(--negro);
+    color: #fff;
+}
+
+tbody tr:hover {
+    background: var(--amarillo-suave);
 }
 
 td form {
