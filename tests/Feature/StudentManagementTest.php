@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
+use App\Models\Enrollment;
+use App\Models\Grade;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -177,5 +180,129 @@ class StudentManagementTest extends TestCase
 
         $this->actingAs($admin)->get('/panel')->assertSee(route('students.index'), false);
         $this->actingAs($cashier)->get('/panel')->assertOk()->assertDontSee(route('students.index'), false);
+    }
+
+    /**
+     * @return array{Student, Student, Student, Student, AcademicYear, AcademicYear, Grade, Grade}
+     */
+    private function enrolledStudents(): array
+    {
+        $year2026 = AcademicYear::factory()->create(['year' => 2026]);
+        $year2027 = AcademicYear::factory()->inactive()->create(['year' => 2027]);
+        $first = Grade::factory()->create(['name' => 'Primero']);
+        $second = Grade::factory()->inactive()->create(['name' => 'Segundo']);
+
+        $ana = Student::factory()->create(['first_names' => 'Ana', 'last_names' => 'Alvarado']);
+        $beto = Student::factory()->create(['first_names' => 'Beto', 'last_names' => 'Banegas']);
+        $carla = Student::factory()->create(['first_names' => 'Carla', 'last_names' => 'Cruz']);
+        $nadia = Student::factory()->create(['first_names' => 'Nadia', 'last_names' => 'Nunez']);
+
+        Enrollment::factory()->for($ana)->create(['academic_year_id' => $year2026->id, 'grade_id' => $first->id]);
+        Enrollment::factory()->for($beto)->create(['academic_year_id' => $year2026->id, 'grade_id' => $second->id]);
+        Enrollment::factory()->for($carla)->create(['academic_year_id' => $year2027->id, 'grade_id' => $first->id]);
+        Enrollment::factory()->for($carla)->create(['academic_year_id' => $year2026->id, 'grade_id' => $second->id]);
+
+        return [$ana, $beto, $carla, $nadia, $year2026, $year2027, $first, $second];
+    }
+
+    public function test_list_can_be_filtered_by_academic_year(): void
+    {
+        $admin = $this->administrator();
+        [, , , , $year2026, $year2027] = $this->enrolledStudents();
+
+        $this->actingAs($admin)->get('/students?academic_year_id='.$year2026->id)->assertOk()
+            ->assertSee('Alvarado')->assertSee('Banegas')->assertSee('Cruz')->assertDontSee('Nunez');
+        $this->actingAs($admin)->get('/students?academic_year_id='.$year2027->id)->assertOk()
+            ->assertSee('Cruz')->assertDontSee('Alvarado')->assertDontSee('Banegas')->assertDontSee('Nunez');
+    }
+
+    public function test_list_can_be_filtered_by_grade(): void
+    {
+        $admin = $this->administrator();
+        [, , , , , , $first, $second] = $this->enrolledStudents();
+
+        $this->actingAs($admin)->get('/students?grade_id='.$first->id)->assertOk()
+            ->assertSee('Alvarado')->assertSee('Cruz')->assertDontSee('Banegas')->assertDontSee('Nunez');
+        $this->actingAs($admin)->get('/students?grade_id='.$second->id)->assertOk()
+            ->assertSee('Banegas')->assertSee('Cruz')->assertDontSee('Alvarado');
+    }
+
+    public function test_year_and_grade_filters_must_match_in_the_same_enrollment(): void
+    {
+        $admin = $this->administrator();
+        [, , , , $year2026, $year2027, $first, $second] = $this->enrolledStudents();
+
+        $this->actingAs($admin)->get("/students?academic_year_id={$year2027->id}&grade_id={$first->id}")->assertOk()
+            ->assertSee('Cruz')->assertDontSee('Alvarado');
+        $this->actingAs($admin)->get("/students?academic_year_id={$year2027->id}&grade_id={$second->id}")->assertOk()
+            ->assertSee('No se encontraron estudiantes.')->assertDontSee('Cruz');
+        $this->actingAs($admin)->get("/students?academic_year_id={$year2026->id}&grade_id={$second->id}")->assertOk()
+            ->assertSee('Banegas')->assertSee('Cruz')->assertDontSee('Alvarado');
+    }
+
+    public function test_filters_combine_with_search_and_are_kept_in_pagination(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create();
+        $grade = Grade::factory()->create();
+        Student::factory()->count(25)->create(['last_names' => 'Zapata'])->each(
+            fn (Student $student) => Enrollment::factory()->for($student)->create(['academic_year_id' => $year->id, 'grade_id' => $grade->id])
+        );
+        $other = Student::factory()->create(['first_names' => 'Solitario', 'last_names' => 'Zapata']);
+
+        $response = $this->actingAs($admin)->get("/students?search=Zapata&academic_year_id={$year->id}&grade_id={$grade->id}")->assertOk();
+        $response->assertSee('Página 1 de 2');
+        $response->assertSee('academic_year_id='.$year->id, false);
+        $response->assertSee('grade_id='.$grade->id, false);
+        $response->assertSee('search=Zapata', false);
+        $this->assertCount(20, $response->viewData('students'));
+        $this->assertSame(25, $response->viewData('students')->total());
+
+        $this->actingAs($admin)->get("/students?search=Zapata&academic_year_id={$year->id}&grade_id={$grade->id}&page=2")
+            ->assertOk()->assertSee('Página 2 de 2');
+
+        $this->actingAs($admin)->get("/students?search=Solitario&academic_year_id={$year->id}")->assertOk()
+            ->assertSee('No se encontraron estudiantes.');
+        $this->assertNotNull($other);
+    }
+
+    public function test_filters_are_validated(): void
+    {
+        $admin = $this->administrator();
+
+        $this->actingAs($admin)->get('/students?academic_year_id=999999')->assertSessionHasErrors('academic_year_id');
+        $this->actingAs($admin)->get('/students?grade_id=999999')->assertSessionHasErrors('grade_id');
+        $this->actingAs($admin)->get('/students?grade_id=abc')->assertSessionHasErrors('grade_id');
+        $this->actingAs($admin)->get('/students?academic_year_id[]=1')->assertSessionHasErrors('academic_year_id');
+        $this->actingAs($admin)->get('/students?academic_year_id=&grade_id=')->assertOk()->assertSessionHasNoErrors();
+    }
+
+    public function test_filter_selects_list_every_year_and_grade_and_mark_the_selection(): void
+    {
+        $admin = $this->administrator();
+        [, , , , $year2026, , , $second] = $this->enrolledStudents();
+
+        $this->actingAs($admin)->get('/students?academic_year_id='.$year2026->id.'&grade_id='.$second->id)->assertOk()
+            ->assertSee('<select id="academic_year_id"', false)
+            ->assertSee('<select id="grade_id"', false)
+            ->assertSee('Todos')
+            ->assertSee('2027')
+            ->assertSee('Segundo')
+            ->assertSee('value="'.$year2026->id.'" selected', false)
+            ->assertSee('value="'.$second->id.'" selected', false);
+    }
+
+    public function test_filters_and_selects_are_ignored_without_enrollments_view(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $user = User::factory()->create()->givePermissionTo('students.view');
+        [, , , , , $year2027] = $this->enrolledStudents();
+
+        $this->actingAs($user)->get('/students?academic_year_id='.$year2027->id)->assertOk()
+            ->assertSee('Alvarado')->assertSee('Banegas')->assertSee('Cruz')->assertSee('Nunez')
+            ->assertDontSee('<select id="academic_year_id"', false)
+            ->assertDontSee('<select id="grade_id"', false);
+        $this->actingAs($user)->get('/students?academic_year_id=999999&grade_id=abc')->assertOk()
+            ->assertSessionHasNoErrors()->assertSee('Nunez');
     }
 }

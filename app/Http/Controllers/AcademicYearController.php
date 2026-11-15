@@ -45,6 +45,10 @@ class AcademicYearController extends Controller
     {
         $data = $this->validatedData($request, $academicYear);
 
+        if ((int) $data['year'] !== $academicYear->year && $academicYear->enrollments()->exists()) {
+            throw ValidationException::withMessages(['year' => 'No se puede cambiar un año que ya tiene matrículas. Desactívelo y cree otro año.']);
+        }
+
         $this->saveRejectingDuplicateYear(fn (): bool => $academicYear->update($data));
 
         return $this->backToIndex('actualizado');

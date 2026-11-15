@@ -565,4 +565,16 @@ class CatalogManagementTest extends TestCase
         $this->assertSame(1, $model::where('name', 'Carrera Concurrente')->count());
         $this->assertSame('Original', $item->fresh()->name);
     }
+
+    #[DataProvider('catalogModels')]
+    public function test_an_id_larger_than_the_integer_range_gives_404_instead_of_a_server_error(string $catalog, string $model): void
+    {
+        $admin = $this->administrator();
+        $id = '99999999999999999999';
+
+        $this->actingAs($admin)->get("/catalogs/{$catalog}/{$id}/edit")->assertNotFound();
+        $this->actingAs($admin)->put("/catalogs/{$catalog}/{$id}", $this->validData($catalog))->assertNotFound();
+        $this->actingAs($admin)->patch("/catalogs/{$catalog}/{$id}/deactivate")->assertNotFound();
+        $this->actingAs($admin)->patch("/catalogs/{$catalog}/{$id}/activate")->assertNotFound();
+    }
 }

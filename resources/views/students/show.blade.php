@@ -8,7 +8,7 @@
 </head>
 <body>
     <main class="contenedor">
-        <div class="tarjeta">
+        <div class="tarjeta tarjeta-ancha">
             <p class="institucion">IHER · Choluteca</p>
             <h1>{{ $student->first_names }} {{ $student->last_names }}</h1>
             <p><a href="{{ route('students.index') }}">Volver a estudiantes</a></p>
@@ -25,6 +25,57 @@
             </dl>
             @can('students.update')
                 <p><a href="{{ route('students.edit', $student) }}">Editar</a></p>
+            @endcan
+            @can('enrollments.view')
+                <h2>Matrículas</h2>
+                @if ($errors->any())
+                    <div class="error" role="alert">
+                        @foreach ($errors->all() as $error)
+                            <p>{{ $error }}</p>
+                        @endforeach
+                    </div>
+                @endif
+                @can('enrollments.create')
+                    <p><a href="{{ route('enrollments.create', $student) }}">Matricular</a></p>
+                @endcan
+                <div class="tabla-contenedor">
+                    <table>
+                        <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@can('enrollments.update')<th>Acciones</th>@endcan</tr></thead>
+                        <tbody>
+                            @forelse ($enrollments as $enrollment)
+                                <tr>
+                                    <td>{{ $enrollment->academicYear->year }}</td>
+                                    <td>{{ $enrollment->grade->name }}</td>
+                                    <td>{{ $enrollment->career?->name ?? '—' }}</td>
+                                    <td>{{ $enrollment->shift?->name ?? '—' }}</td>
+                                    <td>{{ $enrollment->section?->name ?? '—' }}</td>
+                                    <td>{{ $enrollment->enrolled_on->format('d/m/Y') }}</td>
+                                    <td>
+                                        {{ $enrollment->status->value }}
+                                        @if ($enrollment->withdrawn_on)
+                                            <br>Retiro: {{ $enrollment->withdrawn_on->format('d/m/Y') }}
+                                        @endif
+                                        @if ($enrollment->withdrawal_reason)
+                                            <br>Motivo: {{ $enrollment->withdrawal_reason }}
+                                        @endif
+                                    </td>
+                                    @can('enrollments.update')
+                                        <td>
+                                            <a href="{{ route('enrollments.edit', $enrollment) }}">Corregir</a>
+                                            @if ($enrollment->isEnrolled())
+                                                <a href="{{ route('enrollments.withdraw.form', $enrollment) }}">Retirar</a>
+                                            @else
+                                                <a href="{{ route('enrollments.reenter.form', $enrollment) }}">Reingresar</a>
+                                            @endif
+                                        </td>
+                                    @endcan
+                                </tr>
+                            @empty
+                                <tr><td colspan="{{ auth()->user()->can('enrollments.update') ? 8 : 7 }}">Sin matrículas registradas.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             @endcan
         </div>
     </main>

@@ -29,6 +29,26 @@
         <form method="GET" action="{{ route('students.index') }}" class="busqueda">
             <label for="search">Buscar por nombre, apellido o DNI</label>
             <input id="search" type="search" name="search" value="{{ $search }}" maxlength="100">
+            @if ($canFilterByEnrollment)
+                <div class="filtro">
+                    <label for="academic_year_id">Año académico</label>
+                    <select id="academic_year_id" name="academic_year_id">
+                        <option value="">Todos</option>
+                        @foreach ($academicYears as $academicYear)
+                            <option value="{{ $academicYear->id }}" @selected($selectedAcademicYearId === $academicYear->id)>{{ $academicYear->year }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="filtro">
+                    <label for="grade_id">Grado</label>
+                    <select id="grade_id" name="grade_id">
+                        <option value="">Todos</option>
+                        @foreach ($grades as $grade)
+                            <option value="{{ $grade->id }}" @selected($selectedGradeId === $grade->id)>{{ $grade->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
             <button type="submit">Buscar</button>
         </form>
         <div class="tabla-contenedor">

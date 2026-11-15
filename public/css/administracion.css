@@ -213,3 +213,21 @@ td button {
 .ficha dd {
     margin: 0.25rem 0 0;
 }
+
+.tarjeta-ancha {
+    max-width: 72rem;
+}
+
+.busqueda .filtro {
+    flex: 1 1 10rem;
+}
+
+.busqueda .filtro label {
+    margin-bottom: 0.4rem;
+}
+
+.aviso {
+    padding: 0.75rem 1rem;
+    border-left: 0.3rem solid var(--amarillo);
+    background: var(--amarillo-suave);
+}

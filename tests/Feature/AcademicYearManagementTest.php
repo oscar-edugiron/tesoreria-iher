@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\Enrollment;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -309,5 +310,48 @@ class AcademicYearManagementTest extends TestCase
 
         $this->assertSame(1, AcademicYear::where('year', 2028)->count());
         $this->assertSame(2026, $year->fresh()->year);
+    }
+
+    public function test_a_year_with_enrollments_cannot_change_its_number(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create(['year' => 2026]);
+        Enrollment::factory()->create(['academic_year_id' => $year->id]);
+
+        $this->actingAs($admin)->from("/academic-years/{$year->id}/edit")->put("/academic-years/{$year->id}", ['year' => '2027'])
+            ->assertRedirect("/academic-years/{$year->id}/edit")
+            ->assertSessionHasErrors(['year' => 'No se puede cambiar un año que ya tiene matrículas. Desactívelo y cree otro año.']);
+
+        $this->assertSame(2026, $year->fresh()->year);
+    }
+
+    public function test_a_year_with_enrollments_accepts_its_own_number_and_can_be_deactivated(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create(['year' => 2026]);
+        Enrollment::factory()->create(['academic_year_id' => $year->id]);
+
+        $this->actingAs($admin)->put("/academic-years/{$year->id}", ['year' => '2026'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('academic-years.index'));
+        $this->actingAs($admin)->put("/academic-years/{$year->id}", ['year' => ' 2026 '])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($admin)->patch("/academic-years/{$year->id}/deactivate")->assertRedirect(route('academic-years.index'));
+
+        $this->assertSame(2026, $year->fresh()->year);
+        $this->assertFalse($year->fresh()->is_active);
+    }
+
+    public function test_a_year_without_enrollments_can_still_change_its_number_even_if_another_year_has_enrollments(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create(['year' => 2026]);
+        Enrollment::factory()->create();
+
+        $this->actingAs($admin)->put("/academic-years/{$year->id}", ['year' => '2030'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2030, $year->fresh()->year);
+        $this->assertTrue($year->enrollments()->doesntExist());
     }
 }

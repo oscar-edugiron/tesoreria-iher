@@ -80,6 +80,7 @@ Relaciones: un estudiante tiene muchas matrículas; cada matrícula pertenece a 
 1. Un usuario con `catalogs.manage` puede listar, crear, editar, desactivar y reactivar años, grados, carreras, jornadas y secciones.
 2. Los nombres (y el año) son obligatorios y no se repiten dentro de su catálogo, sin distinguir mayúsculas.
 3. Ningún catálogo tiene eliminación. Un elemento inactivo no aparece al matricular.
+   - Un año académico que ya tiene matrículas no puede cambiar de número: se desactiva y se crea otro. Los nombres de grados, carreras, jornadas y secciones en uso sí pueden corregirse, para arreglar erratas.
 4. Sin el permiso, la respuesta es 403; sin sesión, se redirige al inicio de sesión.
 
 ### 3B-2. Matrículas
@@ -88,7 +89,8 @@ Relaciones: un estudiante tiene muchas matrículas; cada matrícula pertenece a 
 6. Un estudiante no puede tener dos matrículas en el mismo año académico; el intento se rechaza con un mensaje claro, también si ocurre por dos envíos simultáneos.
 7. La ficha del estudiante muestra su historial de matrículas, de la más reciente a la más antigua, a quien tenga `enrollments.view`.
 8. Un usuario con `enrollments.update` puede corregir los datos de una matrícula, retirarla (con fecha y motivo opcional) y reingresarla. La fecha de retiro no puede ser anterior a la de matrícula ni futura.
-9. Retirar o reingresar no borra información: el historial conserva la matrícula.
+9. Retirar o reingresar no borra la matrícula: el historial la conserva. El reingreso pide confirmación en una página propia, porque borra la fecha y el motivo del retiro (supuesto Q4).
+   - La base de datos rechaza por sí misma un estado desconocido, un retiro sin fecha y una fecha de retiro anterior a la de matrícula.
 10. El listado de estudiantes permite filtrar por año académico y grado.
 11. No existe ninguna forma de eliminar una matrícula desde la aplicación.
 

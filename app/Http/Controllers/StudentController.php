@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\StudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
+use App\Models\AcademicYear;
+use App\Models\Enrollment;
+use App\Models\Grade;
 use App\Models\Student;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -18,24 +21,56 @@ class StudentController extends Controller
 {
     public function index(Request $request): View
     {
-        $data = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-        ], [
+        $canFilterByEnrollment = $request->user()->can('enrollments.view');
+
+        $rules = ['search' => ['nullable', 'string', 'max:100']];
+        $messages = [
             'search.string' => 'La búsqueda debe ser texto.',
             'search.max' => 'La búsqueda no puede superar los 100 caracteres.',
-        ]);
+        ];
+
+        if ($canFilterByEnrollment) {
+            $rules['academic_year_id'] = ['nullable', 'integer', 'exists:academic_years,id'];
+            $rules['grade_id'] = ['nullable', 'integer', 'exists:grades,id'];
+            $messages += [
+                'academic_year_id.integer' => 'Seleccione un año académico válido.',
+                'academic_year_id.exists' => 'Seleccione un año académico válido.',
+                'grade_id.integer' => 'Seleccione un grado válido.',
+                'grade_id.exists' => 'Seleccione un grado válido.',
+            ];
+        }
+
+        $data = $request->validate($rules, $messages);
 
         $search = trim(preg_replace('/\s+/u', ' ', $data['search'] ?? '') ?? '');
+        $academicYearId = $canFilterByEnrollment ? ($data['academic_year_id'] ?? null) : null;
+        $gradeId = $canFilterByEnrollment ? ($data['grade_id'] ?? null) : null;
 
         $students = Student::query()
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
+            ->when(
+                $academicYearId !== null || $gradeId !== null,
+                fn (Builder $query) => $query->whereHas('enrollments', function (Builder $enrollments) use ($academicYearId, $gradeId): void {
+                    $enrollments
+                        ->when($academicYearId !== null, fn (Builder $query) => $query->where('academic_year_id', $academicYearId))
+                        ->when($gradeId !== null, fn (Builder $query) => $query->where('grade_id', $gradeId));
+                })
+            )
             ->orderBy('last_names')
             ->orderBy('first_names')
             ->orderBy('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('students.index', ['students' => $students, 'search' => $search]);
+        return view('students.index', [
+            'students' => $students,
+            'search' => $search,
+            'canFilterByEnrollment' => $canFilterByEnrollment,
+            'academicYears' => $canFilterByEnrollment ? AcademicYear::query()->orderByDesc('year')->get() : collect(),
+            'grades' => $canFilterByEnrollment ? Grade::query()->orderBy('sort_order')->orderBy('name')->get() : collect(),
+            'selectedAcademicYearId' => $academicYearId === null ? null : (int) $academicYearId,
+            'selectedGradeId' => $gradeId === null ? null : (int) $gradeId,
+        ]);
     }
 
     public function create(): View
@@ -50,9 +85,17 @@ class StudentController extends Controller
         return redirect()->route('students.show', $student)->with('status', 'Estudiante registrado correctamente.');
     }
 
-    public function show(Student $student): View
+    public function show(Request $request, Student $student): View
     {
-        return view('students.show', ['student' => $student]);
+        $enrollments = $request->user()->can('enrollments.view')
+            ? $student->enrollments()
+                ->with(['academicYear', 'grade', 'career', 'shift', 'section'])
+                ->get()
+                ->sortByDesc(fn (Enrollment $enrollment): int => $enrollment->academicYear->year)
+                ->values()
+            : collect();
+
+        return view('students.show', ['student' => $student, 'enrollments' => $enrollments]);
     }
 
     public function edit(Student $student): View

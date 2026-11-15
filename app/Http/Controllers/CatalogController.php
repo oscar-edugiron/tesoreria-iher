@@ -8,6 +8,7 @@ use App\Models\Section;
 use App\Models\Shift;
 use Closure;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -51,7 +52,7 @@ class CatalogController extends Controller
         $model = $this->modelFor($catalog);
 
         $items = $model::query()
-            ->when($catalog === 'grades', fn ($query) => $query->orderBy('sort_order'))
+            ->when($catalog === 'grades', fn (Builder $query) => $query->orderBy('sort_order'))
             ->orderBy('name')
             ->orderBy('id')
             ->get();
