@@ -45,6 +45,7 @@ class EnrollmentController extends Controller
         return view('enrollments.edit', [
             'enrollment' => $enrollment,
             'student' => $enrollment->student,
+            'hasCharges' => $enrollment->charges()->notVoided()->exists(),
         ] + $this->options($enrollment));
     }
 
@@ -60,7 +61,13 @@ class EnrollmentController extends Controller
                     throw ValidationException::withMessages(['enrolled_on' => 'La fecha de matrícula no puede ser posterior a la fecha de retiro.']);
                 }
 
-                $locked->update($this->enrollmentData($request));
+                $data = $this->enrollmentData($request);
+
+                if ($this->changesBilledFields($locked, $data) && $locked->charges()->notVoided()->exists()) {
+                    throw ValidationException::withMessages(['academic_year_id' => 'No se puede cambiar el año, el grado ni la carrera de una matrícula que ya tiene cargos. Anule primero sus cargos.']);
+                }
+
+                $locked->update($data);
             });
         });
 
@@ -134,6 +141,21 @@ class EnrollmentController extends Controller
         });
 
         return redirect()->route('students.show', $enrollment->student_id)->with('status', 'Reingreso registrado correctamente.');
+    }
+
+    /**
+     * Indica si los datos cambian el año, el grado o la carrera, de los que
+     * dependen las tarifas con que se generaron los cargos.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function changesBilledFields(Enrollment $enrollment, array $data): bool
+    {
+        $toId = fn (mixed $value): ?int => $value === null || $value === '' ? null : (int) $value;
+
+        return $toId($data['academic_year_id'] ?? null) !== $enrollment->academic_year_id
+            || $toId($data['grade_id'] ?? null) !== $enrollment->grade_id
+            || $toId($data['career_id'] ?? null) !== $enrollment->career_id;
     }
 
     /**

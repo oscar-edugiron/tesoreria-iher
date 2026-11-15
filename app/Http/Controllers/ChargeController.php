@@ -9,6 +9,7 @@ use App\Models\Charge;
 use App\Models\ChargeConcept;
 use App\Models\Enrollment;
 use App\Models\Student;
+use App\Services\AccountStatement;
 use App\Services\EnrollmentChargeGenerator;
 use App\Support\Money;
 use Illuminate\Contracts\View\View;
@@ -16,6 +17,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ChargeController extends Controller
@@ -66,19 +68,49 @@ class ChargeController extends Controller
         return view('charges.create', [
             'student' => $student,
             'chargeConcepts' => ChargeConcept::query()->active()->where('kind', ChargeConceptKind::Other->value)->orderBy('name')->get(),
+            'submissionToken' => (string) Str::uuid(),
         ]);
     }
 
     public function storeOther(StoreOtherChargeRequest $request, Student $student): RedirectResponse
     {
-        $student->charges()->create([
-            'charge_concept_id' => (int) $request->validated('charge_concept_id'),
-            'description' => $request->validated('description'),
-            'amount' => bcadd((string) $request->validated('amount'), '0', 2),
-            'created_by' => $request->user()->getKey(),
-        ]);
+        $token = $request->validated('submission_token');
+        $alreadyRegistered = fn (): RedirectResponse => $this->alreadyRegistered($student, $token);
+
+        // Reenvío del mismo formulario (doble clic): no se crea otro cargo.
+        if (Charge::query()->where('submission_token', $token)->exists()) {
+            return $alreadyRegistered();
+        }
+
+        try {
+            $student->charges()->create([
+                'charge_concept_id' => (int) $request->validated('charge_concept_id'),
+                'description' => $request->validated('description'),
+                'amount' => bcadd((string) $request->validated('amount'), '0', 2),
+                'created_by' => $request->user()->getKey(),
+                'submission_token' => $token,
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            // Otro envío con el mismo token ganó la carrera.
+            if (! Charge::query()->where('submission_token', $token)->exists()) {
+                throw $exception;
+            }
+
+            return $alreadyRegistered();
+        }
 
         return redirect()->route('students.account', $student)->with('status', 'Cobro registrado correctamente.');
+    }
+
+    private function alreadyRegistered(Student $student, string $token): RedirectResponse
+    {
+        $existing = Charge::query()->where('submission_token', $token)->first();
+
+        if ($existing === null || $existing->student_id !== $student->getKey()) {
+            throw ValidationException::withMessages(['submission_token' => 'No se pudo registrar el cobro. Vuelva a cargar el formulario e intente de nuevo.']);
+        }
+
+        return redirect()->route('students.account', $student)->with('status', 'Este cobro ya estaba registrado.');
     }
 
     public function voidForm(Charge $charge): View|RedirectResponse
@@ -106,7 +138,7 @@ class ChargeController extends Controller
                     ->redirectTo(route('students.account', $charge->student_id));
             }
 
-            if ($locked->hasActivePayments()) {
+            if ($locked->hasActivePaymentsLocked()) {
                 throw ValidationException::withMessages(['charge' => self::HAS_PAYMENTS_MESSAGE])
                     ->redirectTo(route('students.account', $charge->student_id));
             }
@@ -116,55 +148,39 @@ class ChargeController extends Controller
                 'voided_by' => $request->user()->getKey(),
                 'void_reason' => $request->validated('void_reason'),
             ])->save();
-        });
+        }, 3);
 
         return $this->backToAccount($charge->student_id)->with('status', 'Cargo anulado correctamente.');
     }
 
-    public function account(Student $student): View
+    public function account(Request $request, Student $student, AccountStatement $statement): View
     {
-        $charges = $student->charges()
-            ->with(['enrollment.academicYear', 'chargeConcept', 'voider'])
-            ->get();
+        $charged = '0.00';
+        $paid = '0.00';
+        $rows = $statement->activeCharges($student)->map(function (Charge $charge) use (&$charged, &$paid): array {
+            $charged = bcadd($charged, $charge->amount, 2);
+            $paid = bcadd($paid, $charge->paidTotal(), 2);
 
-        $rows = $charges
-            ->whereNull('voided_at')
-            // Año de matrícula descendente (sin matrícula al final); después tipo, mes e id ascendentes.
-            ->sort(fn (Charge $a, Charge $b): int => [$this->yearOf($b), $this->kindOrder($a->chargeConcept->kind), $a->month ?? 0, $a->id]
-                <=> [$this->yearOf($a), $this->kindOrder($b->chargeConcept->kind), $b->month ?? 0, $b->id])
-            ->values()
-            ->map(fn (Charge $charge): array => [
+            return [
                 'charge' => $charge,
                 'year' => $charge->enrollment?->academicYear->year,
-            ]);
-
-        $total = '0.00';
-
-        foreach ($rows as $row) {
-            $total = bcadd($total, $row['charge']->amount, 2);
-        }
+                'canVoid' => bccomp($charge->paidTotal(), '0', 2) === 0,
+                'formattedPaid' => Money::format($charge->paidTotal()),
+                'formattedPending' => Money::format($charge->pendingTotal()),
+            ];
+        });
 
         return view('students.account', [
             'student' => $student,
             'rows' => $rows,
-            'formattedTotal' => Money::format($total),
-            'voidedCharges' => $charges->whereNotNull('voided_at')->sortBy([['voided_at', 'desc'], ['id', 'desc']])->values(),
+            'formattedTotal' => Money::format($charged),
+            'formattedPaidTotal' => Money::format($paid),
+            'formattedPendingTotal' => Money::format(bcsub($charged, $paid, 2)),
+            'voidedCharges' => $student->charges()->whereNotNull('voided_at')->with('voider')->orderByDesc('voided_at')->orderByDesc('id')->get(),
+            'receipts' => $request->user()->can('receipts.view')
+                ? $student->receipts()->orderByDesc('issued_at')->orderByDesc('id')->get()
+                : collect(),
         ]);
-    }
-
-    private function yearOf(Charge $charge): int
-    {
-        return $charge->enrollment?->academicYear->year ?? 0;
-    }
-
-    private function kindOrder(ChargeConceptKind $kind): int
-    {
-        return match ($kind) {
-            ChargeConceptKind::Enrollment => 0,
-            ChargeConceptKind::Books => 1,
-            ChargeConceptKind::Monthly => 2,
-            ChargeConceptKind::Other => 3,
-        };
     }
 
     private function backToAccount(int $studentId): RedirectResponse

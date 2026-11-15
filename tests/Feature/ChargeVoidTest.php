@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Charge;
+use App\Models\Payment;
+use App\Models\Receipt;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -192,10 +194,45 @@ class ChargeVoidTest extends TestCase
         $this->assertNotSame('2000-01-01', $fresh->voided_at->format('Y-m-d'));
     }
 
-    public function test_has_active_payments_is_false_until_payments_exist(): void
+    public function test_has_active_payments_only_counts_payments_in_issued_receipts(): void
     {
-        $charge = Charge::factory()->other()->create();
-
+        $charge = Charge::factory()->other()->create(['amount' => '100.00']);
         $this->assertFalse($charge->hasActivePayments());
+
+        Receipt::factory()->voided()->paying([[$charge, '40.00']])->create();
+        $this->assertFalse($charge->fresh()->hasActivePayments());
+
+        Receipt::factory()->paying([[$charge, '40.00']])->create();
+        $this->assertTrue($charge->fresh()->hasActivePayments());
+    }
+
+    public function test_a_charge_with_active_payments_cannot_be_voided(): void
+    {
+        $admin = $this->administrator();
+        $charge = Charge::factory()->other()->create(['amount' => '100.00']);
+        Receipt::factory()->paying([[$charge, '40.00']])->create();
+
+        $this->actingAs($admin)->get(route('charges.void.form', $charge))
+            ->assertRedirect(route('students.account', $charge->student))
+            ->assertSessionHasErrors(['charge' => 'No se puede anular un cargo que tiene pagos.']);
+        $this->actingAs($admin)->patch(route('charges.void', $charge), ['void_reason' => 'Error'])
+            ->assertRedirect(route('students.account', $charge->student))
+            ->assertSessionHasErrors(['charge' => 'No se puede anular un cargo que tiene pagos.']);
+
+        $this->assertFalse($charge->fresh()->isVoided());
+    }
+
+    public function test_a_charge_can_be_voided_once_all_its_receipts_are_voided(): void
+    {
+        $admin = $this->administrator();
+        $charge = Charge::factory()->other()->create(['amount' => '100.00']);
+        $receipt = Receipt::factory()->paying([[$charge, '40.00']])->create();
+
+        $this->actingAs($admin)->patch(route('receipts.void', $receipt), ['void_reason' => 'Error de caja'])->assertRedirect();
+        $this->actingAs($admin)->get(route('charges.void.form', $charge))->assertOk();
+        $this->actingAs($admin)->patch(route('charges.void', $charge), ['void_reason' => 'Cobro equivocado'])->assertSessionHasNoErrors();
+
+        $this->assertTrue($charge->fresh()->isVoided());
+        $this->assertSame(1, Payment::count());
     }
 }

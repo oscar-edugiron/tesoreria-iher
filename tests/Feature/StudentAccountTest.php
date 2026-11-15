@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Charge;
 use App\Models\ChargeConcept;
 use App\Models\Enrollment;
+use App\Models\Receipt;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -198,7 +199,7 @@ class StudentAccountTest extends TestCase
             ->assertDontSee('Ajeno');
     }
 
-    public function test_shows_year_and_concept_columns_without_payment_columns_or_overdue_marks(): void
+    public function test_shows_year_concept_and_payment_columns_without_overdue_marks(): void
     {
         $admin = $this->administrator();
         $s = $this->billingScenario();
@@ -213,8 +214,8 @@ class StudentAccountTest extends TestCase
             ->assertSee('Mensualidad de febrero 2027')
             ->assertSee('2027')
             ->assertSee('—')
-            ->assertDontSee('Pagado')
-            ->assertDontSee('Pendiente')
+            ->assertSee('Pagado')
+            ->assertSee('Pendiente')
             ->assertDontSee('vencid');
 
         $this->assertSame(13, substr_count($response->getContent(), '<tr data-charge'));
@@ -293,5 +294,89 @@ class StudentAccountTest extends TestCase
         $student = Student::factory()->create();
 
         $this->actingAs($admin)->delete("/students/{$student->id}/account")->assertStatus(405);
+    }
+
+    public function test_each_charge_shows_paid_and_pending_and_the_totals_are_exact(): void
+    {
+        $admin = $this->administrator();
+        $student = Student::factory()->create();
+        $a = Charge::factory()->other()->create(['student_id' => $student->id, 'description' => 'Cobro A', 'amount' => '1000.10']);
+        $b = Charge::factory()->other()->create(['student_id' => $student->id, 'description' => 'Cobro B', 'amount' => '200.20']);
+        Receipt::factory()->paying([[$a, '0.10'], [$b, '200.20']])->create();
+        Receipt::factory()->paying([[$a, '300.00']])->create();
+
+        $response = $this->actingAs($admin)->get(route('students.account', $student))->assertOk()
+            ->assertSeeInOrder(['Total cargado', 'L 1,200.30'])
+            ->assertSeeInOrder(['Total pagado', 'L 500.30'])
+            ->assertSeeInOrder(['Total pendiente', 'L 700.00']);
+
+        $html = $response->getContent();
+        preg_match('/<tr data-charge="'.$a->id.'">(.*?)<\/tr>/s', $html, $rowA);
+        preg_match('/<tr data-charge="'.$b->id.'">(.*?)<\/tr>/s', $html, $rowB);
+        $this->assertStringContainsString('L 1,000.10', $rowA[1]);
+        $this->assertStringContainsString('L 300.10', $rowA[1]);
+        $this->assertStringContainsString('L 700.00', $rowA[1]);
+        $this->assertStringContainsString('L 200.20', $rowB[1]);
+        $this->assertStringContainsString('L 0.00', $rowB[1]);
+    }
+
+    public function test_payments_of_voided_receipts_do_not_count(): void
+    {
+        $admin = $this->administrator();
+        $student = Student::factory()->create();
+        $charge = Charge::factory()->other()->create(['student_id' => $student->id, 'amount' => '400.00']);
+        Receipt::factory()->voided()->paying([[$charge, '400.00']])->create();
+        Receipt::factory()->paying([[$charge, '100.00']])->create();
+
+        $this->actingAs($admin)->get(route('students.account', $student))->assertOk()
+            ->assertSeeInOrder(['Total cargado', 'L 400.00', 'Total pagado', 'L 100.00', 'Total pendiente', 'L 300.00']);
+    }
+
+    public function test_a_voided_charge_has_no_pending_and_does_not_count_in_the_totals(): void
+    {
+        $admin = $this->administrator();
+        $student = Student::factory()->create();
+        $charge = Charge::factory()->other()->create(['student_id' => $student->id, 'amount' => '400.00']);
+        Charge::factory()->other()->voided()->create(['student_id' => $student->id, 'amount' => '900.00']);
+
+        $this->actingAs($admin)->get(route('students.account', $student))->assertOk()
+            ->assertSeeInOrder(['Total cargado', 'L 400.00', 'Total pagado', 'L 0.00', 'Total pendiente', 'L 400.00']);
+        $this->assertNotNull($charge);
+    }
+
+    public function test_empty_account_shows_zero_totals(): void
+    {
+        $admin = $this->administrator();
+        $student = Student::factory()->create();
+
+        $this->actingAs($admin)->get(route('students.account', $student))->assertOk()
+            ->assertSeeInOrder(['Total cargado', 'L 0.00', 'Total pagado', 'L 0.00', 'Total pendiente', 'L 0.00']);
+    }
+
+    public function test_query_count_does_not_grow_with_payments_and_receipts(): void
+    {
+        $admin = $this->administrator();
+        $student = Student::factory()->create();
+        $seed = function (int $count) use ($student): void {
+            for ($i = 0; $i < $count; $i++) {
+                $charge = Charge::factory()->other()->create(['student_id' => $student->id, 'amount' => '100.00']);
+                Receipt::factory()->paying([[$charge, '10.00']])->create();
+                Receipt::factory()->voided()->paying([[$charge, '5.00']])->create();
+            }
+        };
+
+        $seed(2);
+        $this->actingAs($admin)->get(route('students.account', $student))->assertOk();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->actingAs($admin)->get(route('students.account', $student))->assertOk();
+        $few = count(DB::getQueryLog());
+
+        $seed(8);
+        DB::flushQueryLog();
+        $this->actingAs($admin)->get(route('students.account', $student))->assertOk();
+        $many = count(DB::getQueryLog());
+
+        $this->assertSame($few, $many);
     }
 }

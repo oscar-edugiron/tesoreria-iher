@@ -22,12 +22,15 @@
             @can('charges.create')
                 <p><a href="{{ route('students.charges.create', $student) }}">Registrar otro cobro</a></p>
             @endcan
+            @can('payments.create')
+                <p><a href="{{ route('students.payments.create', $student) }}">Cobrar</a></p>
+            @endcan
             @if ($rows->isEmpty())
                 <p>No hay cargos registrados.</p>
             @else
                 <div class="tabla-contenedor">
                     <table>
-                        <thead><tr><th>Descripción</th><th>Concepto</th><th>Año</th><th>Monto</th>@can('charges.void')<th>Acciones</th>@endcan</tr></thead>
+                        <thead><tr><th>Descripción</th><th>Concepto</th><th>Año</th><th>Monto</th><th>Pagado</th><th>Pendiente</th>@can('charges.void')<th>Acciones</th>@endcan</tr></thead>
                         <tbody>
                             @foreach ($rows as $row)
                                 <tr data-charge="{{ $row['charge']->id }}">
@@ -35,8 +38,10 @@
                                     <td>{{ $row['charge']->chargeConcept->name }}</td>
                                     <td>{{ $row['year'] ?? '—' }}</td>
                                     <td>{{ $row['charge']->formatted_amount }}</td>
+                                    <td>{{ $row['formattedPaid'] }}</td>
+                                    <td>{{ $row['formattedPending'] }}</td>
                                     @can('charges.void')
-                                        <td><a href="{{ route('charges.void.form', $row['charge']) }}">Anular</a></td>
+                                        <td>@if ($row['canVoid'])<a href="{{ route('charges.void.form', $row['charge']) }}">Anular</a>@endif</td>
                                     @endcan
                                 </tr>
                             @endforeach
@@ -45,6 +50,32 @@
                 </div>
             @endif
             <p><strong>Total cargado: {{ $formattedTotal }}</strong></p>
+            <p><strong>Total pagado: {{ $formattedPaidTotal }}</strong></p>
+            <p><strong>Total pendiente: {{ $formattedPendingTotal }}</strong></p>
+            @can('receipts.view')
+                <h2>Recibos</h2>
+                @if ($receipts->isEmpty())
+                    <p>Sin recibos.</p>
+                @else
+                    <div class="tabla-contenedor">
+                        <table>
+                            <thead><tr><th>Número</th><th>Fecha</th><th>Total</th><th>Forma de pago</th><th>Estado</th><th>Acciones</th></tr></thead>
+                            <tbody>
+                                @foreach ($receipts as $receipt)
+                                    <tr>
+                                        <td>{{ $receipt->formatted_number }}</td>
+                                        <td>{{ $receipt->issued_at->format('d/m/Y H:i') }}</td>
+                                        <td>{{ $receipt->formatted_total }}</td>
+                                        <td>{{ $receipt->payment_method->value }}</td>
+                                        <td>{{ $receipt->status->value }}</td>
+                                        <td><a href="{{ route('receipts.show', $receipt) }}">Ver</a></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            @endcan
             @if ($voidedCharges->isNotEmpty())
                 <h2>Cargos anulados</h2>
                 <div class="tabla-contenedor">

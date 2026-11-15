@@ -22,6 +22,9 @@
             @can('students.view')
                 <p><a href="{{ route('students.index') }}">Estudiantes</a></p>
             @endcan
+            @can('receipts.view')
+                <p><a href="{{ route('receipts.index') }}">Recibos</a></p>
+            @endcan
             @can('catalogs.manage')
                 <p><a href="{{ route('catalogs.home') }}">Organización académica</a></p>
             @endcan

@@ -16,6 +16,9 @@
             @if ($errors->any())
                 <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
+            @if ($hasCharges)
+                <p class="aviso" role="status">Esta matrícula ya tiene cargos: no se puede cambiar el año, el grado ni la carrera. Anule primero sus cargos para poder cambiarlos. La jornada, la sección y la fecha sí se pueden corregir.</p>
+            @endif
             <form method="POST" action="{{ route('enrollments.update', $enrollment) }}">
                 @csrf
                 @method('PUT')

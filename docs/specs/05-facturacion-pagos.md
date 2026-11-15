@@ -45,7 +45,11 @@ La forma concreta de la anulación (motivo obligatorio, qué queda registrado, e
 2. **Nada financiero se elimina ni se sobrescribe.** Un cargo, un pago o un recibo quedan para siempre; las correcciones se hacen con registros nuevos.
 3. **Un recibo emitido no se modifica.** Guarda una copia del nombre del estudiante, los conceptos y los montos tal como eran al emitirse, para que cambios posteriores en catálogos o tarifas no alteren recibos antiguos. La única operación posible sobre un recibo es anularlo: el recibo se conserva completo, marcado como anulado, con quién, cuándo y por qué. Su número no se reutiliza.
 4. **El saldo se calcula, no se guarda:** lo pendiente de un cargo es su monto menos la suma de sus pagos en recibos no anulados.
-5. Toda operación de cobro ocurre dentro de una transacción con bloqueo, para que dos cajas no cobren dos veces lo mismo.
+5. Toda operación de cobro ocurre dentro de una transacción con bloqueo, para que dos cajas no cobren dos veces lo mismo. Lo ya pagado de un cargo se lee siempre con bloqueo.
+   - Un doble clic o el reenvío de un formulario no registra dos veces el mismo cobro ni el mismo «otro cobro».
+   - El recibo también guarda copia del nombre de quien cobró y de quien lo anuló.
+   - Una matrícula con cargos vigentes no puede cambiar de año, grado ni carrera: primero se anulan sus cargos.
+   - Los modelos rechazan por sí mismos la edición o el borrado de recibos, pagos y cargos; solo admiten la anulación.
 6. Vistas HTML completas e independientes, permisos de Spatie, validación en el servidor y pruebas en `tesoreria_iher_test`.
 
 ## Modelo de datos propuesto

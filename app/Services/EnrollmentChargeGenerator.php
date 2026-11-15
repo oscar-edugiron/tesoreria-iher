@@ -132,7 +132,7 @@ class EnrollmentChargeGenerator
             }
 
             return $plan->withCreated(count($plan->pending()));
-        });
+        }, 3);
     }
 
     /**

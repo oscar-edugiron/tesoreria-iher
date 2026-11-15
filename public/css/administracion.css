@@ -231,3 +231,65 @@ td button {
     border-left: 0.3rem solid var(--amarillo);
     background: var(--amarillo-suave);
 }
+
+.nota-pantalla {
+    padding: 0.5rem 0.75rem;
+    border-left: 0.3rem solid var(--amarillo);
+    background: var(--amarillo-suave);
+}
+
+.sello-anulado {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border: 0.25rem solid #b91c1c;
+    border-radius: 0.3rem;
+    color: #b91c1c;
+}
+
+.sello-anulado p {
+    margin: 0.25rem 0;
+}
+
+.sello-anulado .sello-titulo {
+    font-size: 2.5rem;
+    font-weight: bold;
+    letter-spacing: 0.15em;
+    text-align: center;
+}
+
+@media print {
+    .no-imprimir {
+        display: none !important;
+    }
+
+    body,
+    .contenedor,
+    .tarjeta,
+    .pagina {
+        background: #fff;
+    }
+
+    .contenedor {
+        display: block;
+        min-height: 0;
+        padding: 0;
+    }
+
+    .tarjeta,
+    .pagina {
+        max-width: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+    }
+
+    tbody tr:hover {
+        background: transparent;
+    }
+
+    th {
+        background: #fff;
+        color: var(--negro);
+        border-bottom: 2px solid var(--negro);
+    }
+}

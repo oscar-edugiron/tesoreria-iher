@@ -29,6 +29,9 @@
             @can('charges.view')
                 <p><a href="{{ route('students.account', $student) }}">Estado de cuenta</a></p>
             @endcan
+            @can('payments.create')
+                <p><a href="{{ route('students.payments.create', $student) }}">Cobrar</a></p>
+            @endcan
             @can('enrollments.view')
                 <h2>Matrículas</h2>
                 @if ($errors->any())

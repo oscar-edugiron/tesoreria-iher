@@ -26,6 +26,10 @@ class StoreOtherChargeRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->input('submission_token'))) {
+            $this->merge(['submission_token' => strtolower(trim($this->input('submission_token')))]);
+        }
+
         $description = $this->input('description');
 
         if (is_string($description)) {
@@ -47,6 +51,7 @@ class StoreOtherChargeRequest extends FormRequest
                     ->where('is_active', true)
                     ->where('kind', ChargeConceptKind::Other->value),
             ],
+            'submission_token' => ['required', 'bail', 'uuid'],
             'description' => ['required', 'bail', 'string', 'max:255'],
             'amount' => [
                 'required',
@@ -77,6 +82,8 @@ class StoreOtherChargeRequest extends FormRequest
             'charge_concept_id.required' => 'Seleccione el concepto de cobro.',
             'charge_concept_id.integer' => 'Seleccione un concepto de cobro válido.',
             'charge_concept_id.exists' => 'Seleccione un concepto de cobro activo de tipo Otro; matrícula, mensualidad y libros se crean al generar los cargos de una matrícula.',
+            'submission_token.required' => 'El formulario no es válido. Vuelva a cargarlo e intente de nuevo.',
+            'submission_token.uuid' => 'El formulario no es válido. Vuelva a cargarlo e intente de nuevo.',
             'description.required' => 'La descripción es obligatoria.',
             'description.string' => 'La descripción debe ser texto.',
             'description.max' => 'La descripción no puede superar los 255 caracteres.',

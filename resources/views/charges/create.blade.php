@@ -24,6 +24,7 @@
             @else
                 <form method="POST" action="{{ route('students.charges.store', $student) }}">
                     @csrf
+                    <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
                     <div class="campo">
                         <label for="charge_concept_id">Concepto de cobro</label>
                         <select id="charge_concept_id" name="charge_concept_id" required>

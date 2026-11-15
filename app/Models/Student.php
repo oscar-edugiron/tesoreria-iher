@@ -44,6 +44,14 @@ class Student extends Model
     }
 
     /**
+     * @return HasMany<Receipt, $this>
+     */
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(Receipt::class);
+    }
+
+    /**
      * Keep only the digits of a written DNI (for example "0601-1990-01234").
      */
     public static function normalizeDni(string $dni): string

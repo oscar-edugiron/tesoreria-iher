@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BillingScenario;
 use Tests\TestCase;
@@ -23,7 +24,7 @@ class OtherChargeTest extends TestCase
      */
     private function payload(ChargeConcept $concept, string $amount = '150.00', string $description = 'Uniforme deportivo'): array
     {
-        return ['charge_concept_id' => $concept->id, 'description' => $description, 'amount' => $amount];
+        return ['charge_concept_id' => $concept->id, 'description' => $description, 'amount' => $amount, 'submission_token' => (string) Str::uuid()];
     }
 
     public function test_guest_is_redirected_to_login(): void
