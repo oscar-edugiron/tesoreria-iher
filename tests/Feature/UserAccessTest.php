@@ -37,6 +37,16 @@ class UserAccessTest extends TestCase
         }
     }
 
+    public function test_database_seeder_only_creates_roles_and_permissions(): void
+    {
+        $this->seed();
+        $this->seed();
+
+        $this->assertSame(3, Role::count());
+        $this->assertSame(5, Permission::count());
+        $this->assertSame(0, User::count());
+    }
+
     public function test_inactive_user_cannot_log_in(): void
     {
         $user = User::factory()->create(['is_active' => false]);
