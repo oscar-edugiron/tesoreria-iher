@@ -23,15 +23,20 @@
                 <dt>Teléfono</dt><dd>{{ $student->phone ?? 'No registrado' }}</dd>
                 <dt>Dirección</dt><dd>{{ $student->address ?? 'No registrado' }}</dd>
             </dl>
-            @can('students.update')
-                <p><a href="{{ route('students.edit', $student) }}">Editar</a></p>
-            @endcan
-            @can('charges.view')
-                <p><a href="{{ route('students.account', $student) }}">Estado de cuenta</a></p>
-            @endcan
-            @can('payments.create')
-                <p><a href="{{ route('students.payments.create', $student) }}">Cobrar</a></p>
-            @endcan
+            <p class="acciones">
+                @can('students.update')
+                    <a href="{{ route('students.edit', $student) }}">Editar datos</a>
+                @endcan
+                @can('enrollments.create')
+                    <a href="{{ route('enrollments.create', $student) }}">Matricular</a>
+                @endcan
+                @can('charges.view')
+                    <a href="{{ route('students.account', $student) }}">Estado de cuenta</a>
+                @endcan
+                @can('payments.create')
+                    <a href="{{ route('students.payments.create', $student) }}">Cobrar</a>
+                @endcan
+            </p>
             @can('enrollments.view')
                 <h2>Matrículas</h2>
                 @if ($errors->any())
@@ -41,9 +46,6 @@
                         @endforeach
                     </div>
                 @endif
-                @can('enrollments.create')
-                    <p><a href="{{ route('enrollments.create', $student) }}">Matricular</a></p>
-                @endcan
                 <div class="tabla-contenedor">
                     <table>
                         <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@canany(['enrollments.update', 'charges.create'])<th>Acciones</th>@endcanany</tr></thead>

@@ -156,6 +156,30 @@ tbody tr:hover {
     background: var(--amarillo-suave);
 }
 
+td a {
+    display: inline-block;
+    margin-right: 0.9rem;
+    white-space: nowrap;
+}
+
+.acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 1.25rem 0;
+}
+
+.acciones a {
+    padding: 0.5rem 0.9rem;
+    border: 2px solid var(--negro);
+    border-radius: 0.3rem;
+    text-decoration: none;
+}
+
+.acciones a:hover {
+    background: var(--amarillo);
+}
+
 td form {
     margin-top: 0.5rem;
 }

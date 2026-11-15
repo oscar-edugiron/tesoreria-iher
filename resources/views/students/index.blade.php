@@ -66,6 +66,15 @@
                                 @can('students.update')
                                     <a href="{{ route('students.edit', $student) }}">Editar</a>
                                 @endcan
+                                @can('enrollments.create')
+                                    <a href="{{ route('enrollments.create', $student) }}">Matricular</a>
+                                @endcan
+                                @can('charges.view')
+                                    <a href="{{ route('students.account', $student) }}">Estado de cuenta</a>
+                                @endcan
+                                @can('payments.create')
+                                    <a href="{{ route('students.payments.create', $student) }}">Cobrar</a>
+                                @endcan
                             </td>
                         </tr>
                     @empty

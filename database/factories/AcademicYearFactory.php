@@ -13,12 +13,15 @@ class AcademicYearFactory extends Factory
     /**
      * Define the model's default state.
      *
+     * Random years stay within 2040–2099 so they never collide with the fixed
+     * years the tests create explicitly (2000, 2024–2031 and 2100).
+     *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
         return [
-            'year' => fake()->unique()->numberBetween(2000, 2100),
+            'year' => fake()->unique()->numberBetween(2040, 2099),
             'is_active' => true,
         ];
     }

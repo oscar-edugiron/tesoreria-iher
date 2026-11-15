@@ -22,6 +22,29 @@ class StudentManagementTest extends TestCase
         return User::factory()->create()->assignRole('Administrador');
     }
 
+    public function test_list_offers_enrollment_account_and_payment_actions_only_with_permission(): void
+    {
+        $student = Student::factory()->create();
+        $links = [
+            route('enrollments.create', $student),
+            route('students.account', $student),
+            route('students.payments.create', $student),
+        ];
+
+        $response = $this->actingAs($this->administrator())->get('/students')->assertOk();
+
+        foreach ($links as $link) {
+            $response->assertSee('href="'.$link.'"', false);
+        }
+
+        $viewer = User::factory()->create()->givePermissionTo('students.view');
+        $response = $this->actingAs($viewer)->get('/students')->assertOk();
+
+        foreach ($links as $link) {
+            $response->assertDontSee('href="'.$link.'"', false);
+        }
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get('/students')->assertRedirect('/login');
