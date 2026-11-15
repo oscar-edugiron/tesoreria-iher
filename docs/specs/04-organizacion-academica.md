@@ -1,6 +1,6 @@
 # Organización académica y matrículas (Fase 3B)
 
-> **Estado: BORRADOR, sin aprobar.** El diseño de tablas de este documento debe aprobarse antes de escribir código. Las preguntas Q1–Q6 de la sección «Decisiones pendientes» no tienen respuesta de la directora; la sección «Supuestos provisionales» indica cómo se procedería sin ellas.
+> **Estado: DISEÑO APROBADO, IMPLEMENTACIÓN PROVISIONAL.** El responsable del proyecto aprobó el diseño de tablas el 15 de noviembre de 2026. Las preguntas Q1–Q6 de la sección «Decisiones pendientes» siguen sin respuesta de la directora: se implementa según la sección «Supuestos provisionales», que debe revisarse cuando lleguen las respuestas.
 
 ## Objetivo y alcance
 

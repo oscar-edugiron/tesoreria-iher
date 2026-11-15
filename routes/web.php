@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -30,4 +32,19 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/students/{student}', [StudentController::class, 'show'])->middleware('can:students.view')->name('students.show');
     Route::get('/students/{student}/edit', [StudentController::class, 'edit'])->middleware('can:students.update')->name('students.edit');
     Route::put('/students/{student}', [StudentController::class, 'update'])->middleware('can:students.update')->name('students.update');
+    Route::get('/catalogs', [CatalogController::class, 'home'])->middleware('can:catalogs.manage')->name('catalogs.home');
+    Route::get('/catalogs/{catalog}', [CatalogController::class, 'index'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->name('catalogs.index');
+    Route::get('/catalogs/{catalog}/create', [CatalogController::class, 'create'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->name('catalogs.create');
+    Route::post('/catalogs/{catalog}', [CatalogController::class, 'store'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->name('catalogs.store');
+    Route::get('/catalogs/{catalog}/{id}/edit', [CatalogController::class, 'edit'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->whereNumber('id')->name('catalogs.edit');
+    Route::put('/catalogs/{catalog}/{id}', [CatalogController::class, 'update'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->whereNumber('id')->name('catalogs.update');
+    Route::patch('/catalogs/{catalog}/{id}/deactivate', [CatalogController::class, 'deactivate'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->whereNumber('id')->name('catalogs.deactivate');
+    Route::patch('/catalogs/{catalog}/{id}/activate', [CatalogController::class, 'activate'])->middleware('can:catalogs.manage')->whereIn('catalog', CatalogController::KEYS)->whereNumber('id')->name('catalogs.activate');
+    Route::get('/academic-years', [AcademicYearController::class, 'index'])->middleware('can:catalogs.manage')->name('academic-years.index');
+    Route::get('/academic-years/create', [AcademicYearController::class, 'create'])->middleware('can:catalogs.manage')->name('academic-years.create');
+    Route::post('/academic-years', [AcademicYearController::class, 'store'])->middleware('can:catalogs.manage')->name('academic-years.store');
+    Route::get('/academic-years/{academicYear}/edit', [AcademicYearController::class, 'edit'])->middleware('can:catalogs.manage')->name('academic-years.edit');
+    Route::put('/academic-years/{academicYear}', [AcademicYearController::class, 'update'])->middleware('can:catalogs.manage')->name('academic-years.update');
+    Route::patch('/academic-years/{academicYear}/deactivate', [AcademicYearController::class, 'deactivate'])->middleware('can:catalogs.manage')->name('academic-years.deactivate');
+    Route::patch('/academic-years/{academicYear}/activate', [AcademicYearController::class, 'activate'])->middleware('can:catalogs.manage')->name('academic-years.activate');
 });

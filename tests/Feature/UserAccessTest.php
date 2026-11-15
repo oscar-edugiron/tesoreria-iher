@@ -19,12 +19,12 @@ class UserAccessTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(8, Permission::count());
+        $this->assertSame(9, Permission::count());
         $admin = User::factory()->create()->assignRole('Administrador');
         $director = User::factory()->create()->assignRole('Directora');
         $cashier = User::factory()->create()->assignRole('Cajero');
 
-        foreach (['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'students.view', 'students.create', 'students.update'] as $permission) {
+        foreach (['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'students.view', 'students.create', 'students.update', 'catalogs.manage'] as $permission) {
             $this->assertTrue($admin->can($permission));
         }
 
@@ -37,6 +37,7 @@ class UserAccessTest extends TestCase
             $this->assertFalse($user->can('students.view'));
             $this->assertFalse($user->can('students.create'));
             $this->assertFalse($user->can('students.update'));
+            $this->assertFalse($user->can('catalogs.manage'));
         }
     }
 
@@ -46,7 +47,7 @@ class UserAccessTest extends TestCase
         $this->seed();
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(8, Permission::count());
+        $this->assertSame(9, Permission::count());
         $this->assertSame(0, User::count());
     }
 
