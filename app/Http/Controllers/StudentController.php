@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EnrollmentStatus;
 use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\StudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
@@ -47,6 +48,9 @@ class StudentController extends Controller
         $gradeId = $canFilterByEnrollment ? ($data['grade_id'] ?? null) : null;
 
         $students = Student::query()
+            ->when($canFilterByEnrollment, fn (Builder $query) => $query->withExists([
+                'enrollments as has_active_enrollment' => fn (Builder $enrollments) => $enrollments->where('status', EnrollmentStatus::Enrolled->value),
+            ]))
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
             ->when(
                 $academicYearId !== null || $gradeId !== null,
@@ -64,6 +68,7 @@ class StudentController extends Controller
 
         return view('students.index', [
             'students' => $students,
+            'statistics' => $this->statistics($canFilterByEnrollment),
             'search' => $search,
             'canFilterByEnrollment' => $canFilterByEnrollment,
             'academicYears' => $canFilterByEnrollment ? AcademicYear::query()->orderByDesc('year')->get() : collect(),
@@ -71,6 +76,27 @@ class StudentController extends Controller
             'selectedAcademicYearId' => $academicYearId === null ? null : (int) $academicYearId,
             'selectedGradeId' => $gradeId === null ? null : (int) $gradeId,
         ]);
+    }
+
+    /**
+     * Conteos generales, independientes de la búsqueda y los filtros. Los de
+     * matrícula solo se calculan para quien puede ver matrículas.
+     *
+     * @return array{total: int, enrolled: int|null, withoutEnrollment: int|null}
+     */
+    private function statistics(bool $includeEnrollments): array
+    {
+        $total = Student::query()->count();
+
+        if (! $includeEnrollments) {
+            return ['total' => $total, 'enrolled' => null, 'withoutEnrollment' => null];
+        }
+
+        $enrolled = Student::query()
+            ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments->where('status', EnrollmentStatus::Enrolled->value))
+            ->count();
+
+        return ['total' => $total, 'enrolled' => $enrolled, 'withoutEnrollment' => $total - $enrolled];
     }
 
     public function create(): View

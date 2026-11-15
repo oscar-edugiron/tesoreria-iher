@@ -7,92 +7,146 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="contenedor">
-        <div class="tarjeta tarjeta-ancha">
-            <p class="institucion">IHER · Choluteca</p>
-            <h1>{{ $student->first_names }} {{ $student->last_names }}</h1>
-            <p><a href="{{ route('students.index') }}">Volver a estudiantes</a></p>
-            @if (session('status'))
-                <p class="exito" role="status">{{ session('status') }}</p>
-            @endif
-            <dl class="ficha">
-                <dt>Nombres</dt><dd>{{ $student->first_names }}</dd>
-                <dt>Apellidos</dt><dd>{{ $student->last_names }}</dd>
-                <dt>DNI</dt><dd>{{ $student->formatted_dni ?? 'Sin DNI' }}</dd>
-                <dt>Fecha de nacimiento</dt><dd>{{ $student->birth_date?->format('d/m/Y') ?? 'No registrado' }}</dd>
-                <dt>Teléfono</dt><dd>{{ $student->phone ?? 'No registrado' }}</dd>
-                <dt>Dirección</dt><dd>{{ $student->address ?? 'No registrado' }}</dd>
-            </dl>
-            <p class="acciones">
-                @can('students.update')
-                    <a href="{{ route('students.edit', $student) }}">Editar datos</a>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
                 @endcan
-                @can('enrollments.create')
-                    <a href="{{ route('enrollments.create', $student) }}">Matricular</a>
+                @can('students.view')
+                    <a class="lateral-enlace activo" href="{{ route('students.index') }}" aria-current="page"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
                 @endcan
-                @can('charges.view')
-                    <a href="{{ route('students.account', $student) }}">Estado de cuenta</a>
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
-                @can('payments.create')
-                    <a href="{{ route('students.payments.create', $student) }}">Cobrar</a>
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
                 @endcan
-            </p>
-            @can('enrollments.view')
-                <h2>Matrículas</h2>
-                @if ($errors->any())
-                    <div class="error" role="alert">
-                        @foreach ($errors->all() as $error)
-                            <p>{{ $error }}</p>
-                        @endforeach
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
                     </div>
-                @endif
-                <div class="tabla-contenedor">
-                    <table>
-                        <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@canany(['enrollments.update', 'charges.create'])<th>Acciones</th>@endcanany</tr></thead>
-                        <tbody>
-                            @forelse ($enrollments as $enrollment)
-                                <tr>
-                                    <td>{{ $enrollment->academicYear->year }}</td>
-                                    <td>{{ $enrollment->grade->name }}</td>
-                                    <td>{{ $enrollment->career?->name ?? '—' }}</td>
-                                    <td>{{ $enrollment->shift?->name ?? '—' }}</td>
-                                    <td>{{ $enrollment->section?->name ?? '—' }}</td>
-                                    <td>{{ $enrollment->enrolled_on->format('d/m/Y') }}</td>
-                                    <td>
-                                        {{ $enrollment->status->value }}
-                                        @if ($enrollment->withdrawn_on)
-                                            <br>Retiro: {{ $enrollment->withdrawn_on->format('d/m/Y') }}
-                                        @endif
-                                        @if ($enrollment->withdrawal_reason)
-                                            <br>Motivo: {{ $enrollment->withdrawal_reason }}
-                                        @endif
-                                    </td>
-                                    @canany(['enrollments.update', 'charges.create'])
-                                        <td>
-                                            @can('enrollments.update')
-                                                <a href="{{ route('enrollments.edit', $enrollment) }}">Corregir</a>
-                                                @if ($enrollment->isEnrolled())
-                                                    <a href="{{ route('enrollments.withdraw.form', $enrollment) }}">Retirar</a>
-                                                @else
-                                                    <a href="{{ route('enrollments.reenter.form', $enrollment) }}">Reingresar</a>
-                                                @endif
-                                            @endcan
-                                            @if ($enrollment->isEnrolled())
-                                                @can('charges.create')
-                                                    <a href="{{ route('enrollments.charges.preview', $enrollment) }}">Generar cargos</a>
-                                                @endcan
-                                            @endif
-                                        </td>
-                                    @endcanany
-                                </tr>
-                            @empty
-                                <tr><td colspan="{{ auth()->user()->canAny(['enrollments.update', 'charges.create']) ? 8 : 7 }}">Sin matrículas registradas.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('students.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a estudiantes</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-estudiantes" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>{{ $student->first_names }} {{ $student->last_names }}</h1>
+                        <p>Ficha del estudiante.</p>
+                    </div>
                 </div>
-            @endcan
+                @if (session('status'))
+                    <p class="exito" role="status">{{ session('status') }}</p>
+                @endif
+                <div class="acciones">
+                    @can('students.update')
+                        <a class="boton boton-secundario" href="{{ route('students.edit', $student) }}"><span class="icono icono-editar" aria-hidden="true"></span>Editar datos</a>
+                    @endcan
+                    @can('enrollments.create')
+                        <a class="boton boton-secundario" href="{{ route('enrollments.create', $student) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Matricular</a>
+                    @endcan
+                    @can('charges.view')
+                        <a class="boton boton-secundario" href="{{ route('students.account', $student) }}"><span class="icono icono-cuenta" aria-hidden="true"></span>Estado de cuenta</a>
+                    @endcan
+                    @can('payments.create')
+                        <a class="boton boton-principal" href="{{ route('students.payments.create', $student) }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Cobrar</a>
+                    @endcan
+                </div>
+                <section class="panel" aria-labelledby="datos-personales">
+                    <h2 id="datos-personales">Datos personales</h2>
+                    <dl class="ficha ficha-doble">
+                        <div><dt>Nombres</dt><dd>{{ $student->first_names }}</dd></div>
+                        <div><dt>Apellidos</dt><dd>{{ $student->last_names }}</dd></div>
+                        <div><dt>DNI</dt><dd>{{ $student->formatted_dni ?? 'Sin DNI' }}</dd></div>
+                        <div><dt>Fecha de nacimiento</dt><dd>{{ $student->birth_date?->format('d/m/Y') ?? 'No registrado' }}</dd></div>
+                        <div><dt>Teléfono</dt><dd>{{ $student->phone ?? 'No registrado' }}</dd></div>
+                        <div><dt>Dirección</dt><dd>{{ $student->address ?? 'No registrado' }}</dd></div>
+                    </dl>
+                </section>
+                @can('enrollments.view')
+                    <section class="panel" aria-labelledby="matriculas">
+                        <h2 id="matriculas">Matrículas</h2>
+                        @if ($errors->any())
+                            <div class="error" role="alert">
+                                @foreach ($errors->all() as $error)
+                                    <p>{{ $error }}</p>
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="tabla-contenedor">
+                            <table>
+                                <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@canany(['enrollments.update', 'charges.create'])<th>Acciones</th>@endcanany</tr></thead>
+                                <tbody>
+                                    @forelse ($enrollments as $enrollment)
+                                        <tr>
+                                            <td>{{ $enrollment->academicYear->year }}</td>
+                                            <td>{{ $enrollment->grade->name }}</td>
+                                            <td>{{ $enrollment->career?->name ?? '—' }}</td>
+                                            <td>{{ $enrollment->shift?->name ?? '—' }}</td>
+                                            <td>{{ $enrollment->section?->name ?? '—' }}</td>
+                                            <td>{{ $enrollment->enrolled_on->format('d/m/Y') }}</td>
+                                            <td>
+                                                <span class="insignia {{ $enrollment->isEnrolled() ? 'insignia-verde' : 'insignia-gris' }}">{{ $enrollment->status->value }}</span>
+                                                @if ($enrollment->withdrawn_on)
+                                                    <br>Retiro: {{ $enrollment->withdrawn_on->format('d/m/Y') }}
+                                                @endif
+                                                @if ($enrollment->withdrawal_reason)
+                                                    <br>Motivo: {{ $enrollment->withdrawal_reason }}
+                                                @endif
+                                            </td>
+                                            @canany(['enrollments.update', 'charges.create'])
+                                                <td>
+                                                    @can('enrollments.update')
+                                                        <a href="{{ route('enrollments.edit', $enrollment) }}">Corregir</a>
+                                                        @if ($enrollment->isEnrolled())
+                                                            <a href="{{ route('enrollments.withdraw.form', $enrollment) }}">Retirar</a>
+                                                        @else
+                                                            <a href="{{ route('enrollments.reenter.form', $enrollment) }}">Reingresar</a>
+                                                        @endif
+                                                    @endcan
+                                                    @if ($enrollment->isEnrolled())
+                                                        @can('charges.create')
+                                                            <a href="{{ route('enrollments.charges.preview', $enrollment) }}">Generar cargos</a>
+                                                        @endcan
+                                                    @endif
+                                                </td>
+                                            @endcanany
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="{{ auth()->user()->canAny(['enrollments.update', 'charges.create']) ? 8 : 7 }}">Sin matrículas registradas.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                @endcan
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>

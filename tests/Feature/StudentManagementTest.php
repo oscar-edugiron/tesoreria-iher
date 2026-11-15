@@ -22,27 +22,24 @@ class StudentManagementTest extends TestCase
         return User::factory()->create()->assignRole('Administrador');
     }
 
-    public function test_list_offers_enrollment_account_and_payment_actions_only_with_permission(): void
+    public function test_list_offers_only_the_payment_action_per_row_and_only_with_permission(): void
     {
         $student = Student::factory()->create();
-        $links = [
-            route('enrollments.create', $student),
-            route('students.account', $student),
-            route('students.payments.create', $student),
+        $paymentLink = 'href="'.route('students.payments.create', $student).'"';
+        $removedLinks = [
+            'href="'.route('enrollments.create', $student).'"',
+            'href="'.route('students.account', $student).'"',
         ];
 
-        $response = $this->actingAs($this->administrator())->get('/students')->assertOk();
+        $response = $this->actingAs($this->administrator())->get('/students')->assertOk()
+            ->assertSee($paymentLink, false);
 
-        foreach ($links as $link) {
-            $response->assertSee('href="'.$link.'"', false);
+        foreach ($removedLinks as $link) {
+            $response->assertDontSee($link, false);
         }
 
         $viewer = User::factory()->create()->givePermissionTo('students.view');
-        $response = $this->actingAs($viewer)->get('/students')->assertOk();
-
-        foreach ($links as $link) {
-            $response->assertDontSee('href="'.$link.'"', false);
-        }
+        $this->actingAs($viewer)->get('/students')->assertOk()->assertDontSee($paymentLink, false);
     }
 
     public function test_guest_is_redirected_to_login(): void
