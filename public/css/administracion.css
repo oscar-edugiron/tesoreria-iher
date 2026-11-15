@@ -1,0 +1,116 @@
+:root {
+    color-scheme: light;
+    font-family: Arial, sans-serif;
+    color: #1e293b;
+    background: #f1f5f9;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+.contenedor {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.tarjeta {
+    width: 100%;
+    max-width: 28rem;
+    padding: 2rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    background: #fff;
+}
+
+.institucion {
+    color: #1d4e89;
+    font-weight: bold;
+}
+
+h1 {
+    margin-top: 0;
+    font-size: 1.5rem;
+}
+
+.campo {
+    margin: 1.25rem 0;
+}
+
+label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: bold;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 0.75rem;
+    border-radius: 0.3rem;
+    font: inherit;
+}
+
+input, select {
+    border: 1px solid #94a3b8;
+}
+
+button {
+    border: 0;
+    background: #1d4e89;
+    color: #fff;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #163c69;
+}
+
+.error {
+    color: #b91c1c;
+    font-size: 0.9rem;
+}
+
+.pagina {
+    max-width: 72rem;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+}
+
+.tabla-contenedor {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+th, td {
+    padding: 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+td form {
+    margin-top: 0.5rem;
+}
+
+td button {
+    width: auto;
+    padding: 0.4rem 0.6rem;
+}
+
+.exito {
+    color: #166534;
+}

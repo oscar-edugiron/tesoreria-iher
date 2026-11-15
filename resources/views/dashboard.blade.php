@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel | Tesorería IHER</title>
+    <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+</head>
+<body>
+    <main class="contenedor">
+        <div class="tarjeta">
+            <p class="institucion">IHER · Choluteca</p>
+            <h1>Panel de tesorería</h1>
+            @if (session('status'))
+                <p class="exito" role="status">{{ session('status') }}</p>
+            @endif
+            <p>Bienvenido, {{ auth()->user()->name }}.</p>
+            @can('users.view')
+                <p><a href="{{ route('users.index') }}">Administrar usuarios</a></p>
+            @endcan
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit">Cerrar sesión</button>
+            </form>
+        </div>
+    </main>
+</body>
+</html>
