@@ -3,7 +3,9 @@
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ChargeConceptController;
 use App\Http\Controllers\EnrollmentController;
+use App\Http\Controllers\FeeController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -56,4 +58,18 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::put('/academic-years/{academicYear}', [AcademicYearController::class, 'update'])->middleware('can:catalogs.manage')->name('academic-years.update');
     Route::patch('/academic-years/{academicYear}/deactivate', [AcademicYearController::class, 'deactivate'])->middleware('can:catalogs.manage')->name('academic-years.deactivate');
     Route::patch('/academic-years/{academicYear}/activate', [AcademicYearController::class, 'activate'])->middleware('can:catalogs.manage')->name('academic-years.activate');
+    Route::get('/charge-concepts', [ChargeConceptController::class, 'index'])->middleware('can:fees.manage')->name('charge-concepts.index');
+    Route::get('/charge-concepts/create', [ChargeConceptController::class, 'create'])->middleware('can:fees.manage')->name('charge-concepts.create');
+    Route::post('/charge-concepts', [ChargeConceptController::class, 'store'])->middleware('can:fees.manage')->name('charge-concepts.store');
+    Route::get('/charge-concepts/{chargeConcept}/edit', [ChargeConceptController::class, 'edit'])->middleware('can:fees.manage')->name('charge-concepts.edit');
+    Route::put('/charge-concepts/{chargeConcept}', [ChargeConceptController::class, 'update'])->middleware('can:fees.manage')->name('charge-concepts.update');
+    Route::patch('/charge-concepts/{chargeConcept}/deactivate', [ChargeConceptController::class, 'deactivate'])->middleware('can:fees.manage')->name('charge-concepts.deactivate');
+    Route::patch('/charge-concepts/{chargeConcept}/activate', [ChargeConceptController::class, 'activate'])->middleware('can:fees.manage')->name('charge-concepts.activate');
+    Route::get('/fees', [FeeController::class, 'index'])->middleware('can:fees.manage')->name('fees.index');
+    Route::get('/fees/create', [FeeController::class, 'create'])->middleware('can:fees.manage')->name('fees.create');
+    Route::post('/fees', [FeeController::class, 'store'])->middleware('can:fees.manage')->name('fees.store');
+    Route::get('/fees/{fee}/edit', [FeeController::class, 'edit'])->middleware('can:fees.manage')->name('fees.edit');
+    Route::put('/fees/{fee}', [FeeController::class, 'update'])->middleware('can:fees.manage')->name('fees.update');
+    Route::patch('/fees/{fee}/deactivate', [FeeController::class, 'deactivate'])->middleware('can:fees.manage')->name('fees.deactivate');
+    Route::patch('/fees/{fee}/activate', [FeeController::class, 'activate'])->middleware('can:fees.manage')->name('fees.activate');
 });

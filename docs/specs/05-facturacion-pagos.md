@@ -1,6 +1,6 @@
 # Tarifas, cobros, pagos y recibos (Fase 4)
 
-> **Estado: BORRADOR, sin aprobar.** Este módulo maneja dinero. El diseño debe aprobarse antes de escribir código, y las reglas marcadas como pendientes (R1–R11) no deben implementarse como definitivas sin respuesta de la directora. La sección «Supuestos provisionales» propone la opción más prudente para cada una.
+> **Estado: DISEÑO APROBADO CON CAMBIOS, IMPLEMENTACIÓN PROVISIONAL.** El 15 de noviembre de 2026 el responsable del proyecto respondió las preguntas R2, R3, R4 y R6 (ver «Decisiones tomadas»). Las demás (R1, R5, R7–R11) siguen sin respuesta de la directora y se implementan según «Supuestos provisionales».
 
 ## Objetivo y alcance
 
@@ -16,8 +16,18 @@ Quedan fuera de esta fase:
 
 - Reportes de ingresos y cierres de caja (Fase 6).
 - Importación de pagos y deudas históricas (R8).
-- Anulación de recibos, hasta que se confirme la regla (R3).
 - Descuentos y becas, hasta que se confirme si existen (R10).
+
+## Decisiones tomadas
+
+Respuestas del responsable del proyecto (15 de noviembre de 2026):
+
+- **R2.** Las mensualidades también pueden pagarse en cuotas, en casos específicos. Por tanto, cualquier cargo admite pagos parciales.
+- **R3.** Un recibo puede anularse, pero solo lo hace el Administrador.
+- **R4.** Por ahora la numeración de recibos es propia del sistema y empieza en 1. La institución aún no confirma si usará otro esquema.
+- **R6.** Una inscripción tardía genera sus cargos igual que cualquier matrícula.
+
+La forma concreta de la anulación (motivo obligatorio, qué queda registrado, efecto sobre los cargos) es una propuesta de diseño de este documento, no una regla dictada por la institución.
 
 ## Reglas confirmadas por la institución
 
@@ -33,8 +43,8 @@ Quedan fuera de esta fase:
 
 1. **El dinero se guarda como decimal exacto** (`decimal(10,2)`, lempiras) y se calcula sin coma flotante.
 2. **Nada financiero se elimina ni se sobrescribe.** Un cargo, un pago o un recibo quedan para siempre; las correcciones se hacen con registros nuevos.
-3. **Un recibo emitido no se modifica.** Guarda una copia del nombre del estudiante, los conceptos y los montos tal como eran al emitirse, para que cambios posteriores en catálogos o tarifas no alteren recibos antiguos.
-4. **El saldo se calcula, no se guarda:** lo pendiente de un cargo es su monto menos la suma de sus pagos.
+3. **Un recibo emitido no se modifica.** Guarda una copia del nombre del estudiante, los conceptos y los montos tal como eran al emitirse, para que cambios posteriores en catálogos o tarifas no alteren recibos antiguos. La única operación posible sobre un recibo es anularlo: el recibo se conserva completo, marcado como anulado, con quién, cuándo y por qué. Su número no se reutiliza.
+4. **El saldo se calcula, no se guarda:** lo pendiente de un cargo es su monto menos la suma de sus pagos en recibos no anulados.
 5. Toda operación de cobro ocurre dentro de una transacción con bloqueo, para que dos cajas no cobren dos veces lo mismo.
 6. Vistas HTML completas e independientes, permisos de Spatie, validación en el servidor y pruebas en `tesoreria_iher_test`.
 
@@ -51,6 +61,8 @@ Quedan fuera de esta fase:
 | `kind` | texto: `Matrícula`, `Mensualidad`, `Libros`, `Otro` | Define el comportamiento: solo `Mensualidad` se cobra por mes. Solo puede existir un concepto de cada tipo distinto de `Otro`. |
 | `is_active` | booleano | Se desactiva, no se elimina. |
 
+El tipo de un concepto no puede cambiarse después de crearlo.
+
 `fees` — tarifa de un concepto para un año, grado y carrera:
 
 | Campo | Tipo | Observaciones |
@@ -60,8 +72,9 @@ Quedan fuera de esta fase:
 | `career_id` | referencia, opcional | Vacía en los grados sin carrera. |
 | `charge_concept_id` | referencia | |
 | `amount` | decimal(10,2), mayor que 0 | Para `Mensualidad` es el valor de **un** mes. |
+| `is_active` | booleano | Una tarifa registrada por error se desactiva; no se elimina. |
 
-Única por (año, grado, carrera, concepto). Cambiar una tarifa no modifica los cargos ya generados.
+Única por (año, grado, carrera, concepto), también cuando la carrera está vacía. De una tarifa solo pueden corregirse el monto y el estado; la combinación no cambia. Cambiar una tarifa no modifica los cargos ya generados.
 
 ### 4B. Cargos
 
@@ -93,7 +106,10 @@ Quedan fuera de esta fase:
 | `issued_at` | fecha y hora | Hora de Honduras. |
 | `total` | decimal(10,2) | Suma de sus líneas. |
 | `payment_method` | texto | R5. |
+| `payment_reference` | texto(100), opcional | Número de comprobante del banco, si aplica. |
 | `received_by` | referencia a `users` | Quién cobró. |
+| `status` | texto: `Emitido` o `Anulado` | |
+| `voided_at`, `voided_by`, `void_reason` | fecha y hora, referencia a `users`, texto(255) | Obligatorios si el estado es `Anulado`; vacíos si es `Emitido`. |
 
 `payments` — cada línea de un recibo, aplicada a un cargo:
 
@@ -115,6 +131,7 @@ Todas las referencias usan «restringir al borrar».
 | `charges.create` | Generar cargos y registrar otros cobros | sí | pendiente (R11) | pendiente (R11) |
 | `payments.create` | Cobrar y emitir recibos | sí | pendiente (R11) | pendiente (R11) |
 | `receipts.view` | Consultar y reimprimir recibos | sí | pendiente (R11) | pendiente (R11) |
+| `receipts.void` | Anular un recibo | sí | no | no |
 
 ## Criterios de aceptación
 
@@ -135,11 +152,12 @@ Todas las referencias usan «restringir al borrar».
 ### 4C. Cobro y recibos
 
 9. Con `payments.create` se seleccionan uno o varios cargos pendientes de un estudiante, en cualquier orden, y se indica cuánto se paga de cada uno.
-10. Una mensualidad solo puede pagarse completa (R2). Matrícula, libros y otros cobros admiten pago en partes.
+10. Cualquier cargo, incluidas las mensualidades, admite pago en partes. El formulario propone pagar lo pendiente completo y permite escribir un monto menor.
 11. Ningún pago puede superar lo pendiente del cargo ni ser de cero. Si dos cajas cobran el mismo cargo a la vez, la segunda recibe un error y no se cobra de más.
-12. Al confirmar se emite un recibo con número correlativo, fecha y hora, estudiante, líneas, total, forma de pago y quién cobró.
+12. Al confirmar se emite un recibo con número correlativo desde 1, sin saltos, fecha y hora, estudiante, líneas, total, forma de pago y quién cobró.
 13. El recibo se muestra en una página imprimible y puede volver a consultarse; su contenido nunca cambia.
-14. No existe ninguna forma de editar ni eliminar un recibo, un pago o un cargo desde la aplicación.
+14. Con `receipts.void` (solo Administrador) se puede anular un recibo emitido, indicando un motivo obligatorio. El recibo se conserva y se muestra como «ANULADO» con quién lo anuló, cuándo y por qué; sus pagos dejan de contar y los cargos vuelven a quedar pendientes. Un recibo anulado no puede anularse de nuevo ni reactivarse, y su número no se reutiliza.
+15. No existe ninguna forma de editar ni eliminar un recibo, un pago o un cargo desde la aplicación.
 
 ## Tareas
 
@@ -156,11 +174,7 @@ Cada parte sigue TDD, con implementación por etapas, revisión de código y apr
 | Pregunta | Supuesto si no hay respuesta |
 |---|---|
 | R1 | Los conceptos y las tarifas empiezan vacíos; la institución los registra. No se inventa ningún monto. |
-| R2 | Las mensualidades solo se pagan completas. |
-| R3 | No hay anulación de recibos en esta entrega. |
-| R4 | Numeración correlativa propia del sistema, empezando en 1, sin saltos. |
 | R5 | Formas de pago: Efectivo, Depósito bancario y Transferencia, con un campo opcional de referencia. |
-| R6 | Una inscripción tardía genera las 10 mensualidades igual que cualquier matrícula. |
 | R7 | Retirar una matrícula no borra ni modifica sus cargos: siguen pendientes hasta que se decida la regla. |
 | R8 | No se registran deudas de años anteriores al uso del sistema. |
 | R9 | TES es un concepto de tipo `Otro`, con monto escrito a mano en cada cobro. |
@@ -172,11 +186,9 @@ Cada parte sigue TDD, con implementación por etapas, revisión de código y apr
 Preguntas para la directora del IHER:
 
 - **R1. Conceptos y tarifas.** ¿Cuál es la lista completa de conceptos que se cobran y sus montos actuales por grado y carrera?
-- **R2. Abonos a mensualidades.** ¿Se aceptan pagos parciales de una mensualidad?
-- **R3. Anulación.** Si un recibo se emite con un error, ¿cómo se corrige hoy? ¿Quién puede anularlo y qué debe quedar registrado?
-- **R4. Recibos.** ¿Los recibos usan una numeración propia o un talonario preimpreso? ¿Qué datos debe llevar el recibo y cuántas copias se entregan? ¿Tiene requisitos fiscales?
+- **R3. Anulación (detalle).** Ya se decidió que solo el Administrador anula. Falta confirmar qué debe quedar registrado y si se necesita una autorización adicional.
+- **R4. Recibos.** Por ahora la numeración es propia y empieza en 1. Falta confirmar si se usará un talonario preimpreso, qué datos debe llevar el recibo, cuántas copias se entregan y si tiene requisitos fiscales.
 - **R5. Formas de pago.** ¿Se recibe solo efectivo, o también depósitos y transferencias? ¿Se anota el número de comprobante del banco?
-- **R6. Inscripciones tardías.** Un estudiante que se matricula a mitad de año, ¿paga las mensualidades de los meses anteriores?
 - **R7. Retiros.** Cuando un estudiante se retira, ¿qué pasa con sus mensualidades pendientes?
 - **R8. Deudas históricas.** ¿Deben registrarse en el sistema deudas de años anteriores? ¿Con qué criterio?
 - **R9. TES.** ¿Cuánto se cobra por TES, a quiénes y en qué momento?

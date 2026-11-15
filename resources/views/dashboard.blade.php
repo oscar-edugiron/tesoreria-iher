@@ -25,6 +25,10 @@
             @can('catalogs.manage')
                 <p><a href="{{ route('catalogs.home') }}">Organización académica</a></p>
             @endcan
+            @can('fees.manage')
+                <p><a href="{{ route('charge-concepts.index') }}">Conceptos de cobro</a></p>
+                <p><a href="{{ route('fees.index') }}">Tarifas</a></p>
+            @endcan
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit">Cerrar sesión</button>
