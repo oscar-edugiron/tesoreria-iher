@@ -1,6 +1,18 @@
 # Gestión de estudiantes: datos personales (Fase 3A)
 
-> **Estado: BORRADOR.** Depende de las respuestas de la directora a las preguntas P1–P5 de la sección «Decisiones pendientes». Ningún punto marcado como pendiente debe implementarse hasta que se confirme.
+> **Estado: IMPLEMENTACIÓN PROVISIONAL.** Las preguntas P1–P5 de la sección «Decisiones pendientes» siguen sin respuesta de la directora. Los puntos marcados como pendientes se implementan según la sección «Supuestos provisionales» y deben revisarse cuando lleguen las respuestas.
+
+## Supuestos provisionales
+
+Por decisión del responsable del proyecto, la implementación avanza sin esperar las respuestas, con los supuestos más conservadores y fáciles de cambiar. Cada uno se revisará cuando responda la directora.
+
+| Pregunta | Supuesto provisional | Cómo se cambia después |
+|---|---|---|
+| P1 | Solo nombres y apellidos son obligatorios. Fecha de nacimiento, teléfono y dirección son opcionales. No hay datos de encargado. | Volver obligatorio un campo o añadir columnas con una migración nueva. |
+| P2 | El DNI es opcional y único cuando existe. No hay código interno de estudiante. | Añadir el código o volver obligatorio el DNI. |
+| P3 | Un posible duplicado (mismos nombres, apellidos y fecha de nacimiento) solo genera una advertencia que exige confirmación explícita; no bloquea. | Cambiar la regla en el Form Request. |
+| P4 | Solo el Administrador recibe `students.view`, `students.create` y `students.update`. Directora y Cajero no reciben ninguno. | Asignar permisos en `RolesAndPermissionsSeeder`. |
+| P5 | Todos los datos pueden corregirse con `students.update`. No se registra quién hizo cada corrección. | Añadir `created_by` / `updated_by` o una bitácora. |
 
 ## Objetivo y alcance
 
@@ -82,6 +94,6 @@ Preguntas para la directora del IHER:
 
 - **P1. Datos personales.** ¿Qué datos se piden hoy en la ficha física del estudiante? ¿Cuáles son obligatorios? ¿Se necesita un encargado o tutor, por ejemplo para menores de edad?
 - **P2. Estudiantes sin DNI.** ¿Hay estudiantes que no tienen DNI o no lo presentan, y aproximadamente cuántos? ¿Cómo se les identifica hoy (partida de nacimiento, número de expediente, otro)? Según la respuesta, el DNI será opcional o se añadirá un código interno de estudiante.
-- **P3. Duplicados y reingresos.** Cuando un estudiante regresa años después, ¿cómo se comprueba hoy que es la misma persona? ¿Se debe bloquear un registro que parece duplicado o solo advertir?
+- **P3. Duplicados y reingresos.** Cuando un estudiante regresa años después, ¿cómo se comprueba hoy que es la misma persona? ¿Se debe bloquear un registro que parece duplicado o solo advertir? Hoy el sistema no advierte cuando coinciden nombres y apellidos pero solo uno de los dos registros tiene fecha de nacimiento: ¿debe advertir también en ese caso?
 - **P4. Roles autorizados.** ¿Quién registra estudiantes nuevos y quién corrige sus datos: la Directora, el Cajero o ambos? ¿El Cajero debe poder consultar estudiantes para cobrar aunque no los registre?
 - **P5. Corrección de datos.** ¿Cualquier dato puede corregirse, o el DNI y el nombre requieren autorización especial? ¿Se necesita saber quién hizo cada corrección y cuándo?

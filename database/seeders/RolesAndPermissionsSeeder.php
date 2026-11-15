@@ -16,7 +16,7 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $permissions = ['users.view', 'users.create', 'users.update', 'users.deactivate', 'dashboard.view'];
+        $permissions = ['users.view', 'users.create', 'users.update', 'users.deactivate', 'dashboard.view', 'students.view', 'students.create', 'students.update'];
 
         foreach ($permissions as $permission) {
             Permission::findOrCreate($permission, 'web');

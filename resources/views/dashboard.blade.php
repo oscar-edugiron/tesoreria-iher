@@ -18,6 +18,9 @@
             @can('users.view')
                 <p><a href="{{ route('users.index') }}">Administrar usuarios</a></p>
             @endcan
+            @can('students.view')
+                <p><a href="{{ route('students.index') }}">Estudiantes</a></p>
+            @endcan
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit">Cerrar sesión</button>

@@ -114,3 +114,48 @@ td button {
 .exito {
     color: #166534;
 }
+
+.busqueda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: end;
+    margin: 1rem 0;
+}
+
+.busqueda label {
+    flex-basis: 100%;
+    margin-bottom: 0;
+}
+
+.busqueda input {
+    flex: 1 1 16rem;
+    width: auto;
+}
+
+.busqueda button {
+    width: auto;
+}
+
+.casilla {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.casilla input {
+    width: auto;
+}
+
+.casilla label {
+    margin-bottom: 0;
+}
+
+.ficha dt {
+    margin-top: 1rem;
+    font-weight: bold;
+}
+
+.ficha dd {
+    margin: 0.25rem 0 0;
+}
