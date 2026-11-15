@@ -36,6 +36,14 @@ class Student extends Model
     }
 
     /**
+     * @return HasMany<Charge, $this>
+     */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(Charge::class);
+    }
+
+    /**
      * Keep only the digits of a written DNI (for example "0601-1990-01234").
      */
     public static function normalizeDni(string $dni): string

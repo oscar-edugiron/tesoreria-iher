@@ -90,8 +90,13 @@ El tipo de un concepto no puede cambiarse después de crearlo.
 | `description` | texto(255) | Por ejemplo «Mensualidad de marzo 2027». |
 | `amount` | decimal(10,2), mayor que 0 | Copiado de la tarifa al generarse, o escrito a mano en «otros cobros». |
 | `created_by` | referencia a `users` | Quién lo registró. |
+| `voided_at`, `voided_by`, `void_reason` | fecha y hora, referencia a `users`, texto(255) | Vacíos salvo que el cargo esté anulado. |
 
-Único por (matrícula, concepto, mes) para que no se generen dos veces la misma mensualidad.
+Único por (matrícula, concepto, mes), también cuando el mes está vacío, para que no se generen dos veces la misma mensualidad, matrícula o libros.
+
+**Anulación de cargos (propuesta de diseño).** Como ningún cargo se elimina ni se edita, un cargo registrado por error (por ejemplo, un «otro cobro» con el monto equivocado) se anula: se conserva con quién, cuándo y por qué, deja de contar en el saldo y no vuelve a generarse. Solo puede anularse un cargo sin pagos vigentes, y solo con el permiso `charges.void`.
+
+**Qué se genera desde una matrícula.** Matrícula, libros y las 10 mensualidades. Se exige la tarifa activa de cada uno de esos tres tipos cuyo concepto exista y esté activo; si la institución no ha creado, por ejemplo, el concepto de libros, ese cargo no se exige ni se genera. No se generan cargos para una matrícula retirada.
 
 ### 4C. Recibos y pagos
 
@@ -129,6 +134,7 @@ Todas las referencias usan «restringir al borrar».
 | `fees.manage` | Conceptos y tarifas | sí | pendiente (R11) | no |
 | `charges.view` | Ver estado de cuenta | sí | pendiente (R11) | pendiente (R11) |
 | `charges.create` | Generar cargos y registrar otros cobros | sí | pendiente (R11) | pendiente (R11) |
+| `charges.void` | Anular un cargo sin pagos | sí | no | no |
 | `payments.create` | Cobrar y emitir recibos | sí | pendiente (R11) | pendiente (R11) |
 | `receipts.view` | Consultar y reimprimir recibos | sí | pendiente (R11) | pendiente (R11) |
 | `receipts.void` | Anular un recibo | sí | no | no |

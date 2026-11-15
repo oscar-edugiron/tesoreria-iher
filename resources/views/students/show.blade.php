@@ -26,6 +26,9 @@
             @can('students.update')
                 <p><a href="{{ route('students.edit', $student) }}">Editar</a></p>
             @endcan
+            @can('charges.view')
+                <p><a href="{{ route('students.account', $student) }}">Estado de cuenta</a></p>
+            @endcan
             @can('enrollments.view')
                 <h2>Matrículas</h2>
                 @if ($errors->any())
@@ -40,7 +43,7 @@
                 @endcan
                 <div class="tabla-contenedor">
                     <table>
-                        <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@can('enrollments.update')<th>Acciones</th>@endcan</tr></thead>
+                        <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@canany(['enrollments.update', 'charges.create'])<th>Acciones</th>@endcanany</tr></thead>
                         <tbody>
                             @forelse ($enrollments as $enrollment)
                                 <tr>
@@ -59,19 +62,26 @@
                                             <br>Motivo: {{ $enrollment->withdrawal_reason }}
                                         @endif
                                     </td>
-                                    @can('enrollments.update')
+                                    @canany(['enrollments.update', 'charges.create'])
                                         <td>
-                                            <a href="{{ route('enrollments.edit', $enrollment) }}">Corregir</a>
+                                            @can('enrollments.update')
+                                                <a href="{{ route('enrollments.edit', $enrollment) }}">Corregir</a>
+                                                @if ($enrollment->isEnrolled())
+                                                    <a href="{{ route('enrollments.withdraw.form', $enrollment) }}">Retirar</a>
+                                                @else
+                                                    <a href="{{ route('enrollments.reenter.form', $enrollment) }}">Reingresar</a>
+                                                @endif
+                                            @endcan
                                             @if ($enrollment->isEnrolled())
-                                                <a href="{{ route('enrollments.withdraw.form', $enrollment) }}">Retirar</a>
-                                            @else
-                                                <a href="{{ route('enrollments.reenter.form', $enrollment) }}">Reingresar</a>
+                                                @can('charges.create')
+                                                    <a href="{{ route('enrollments.charges.preview', $enrollment) }}">Generar cargos</a>
+                                                @endcan
                                             @endif
                                         </td>
-                                    @endcan
+                                    @endcanany
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ auth()->user()->can('enrollments.update') ? 8 : 7 }}">Sin matrículas registradas.</td></tr>
+                                <tr><td colspan="{{ auth()->user()->canAny(['enrollments.update', 'charges.create']) ? 8 : 7 }}">Sin matrículas registradas.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
