@@ -115,7 +115,7 @@
                                             <td>{{ $row['formattedPaid'] }}</td>
                                             <td>{{ $row['formattedPending'] }}</td>
                                             @can('charges.void')
-                                                <td class="celda-acciones">@if ($row['canVoid'])<a href="{{ route('charges.void.form', $row['charge']) }}">Anular</a>@endif</td>
+                                                <td class="celda-acciones">@if ($row['canVoid'])<a class="boton boton-peligro boton-pequeno" href="{{ route('charges.void.form', $row['charge']) }}"><span class="icono icono-anular" aria-hidden="true"></span>Anular</a>@endif</td>
                                             @endcan
                                         </tr>
                                     @endforeach
@@ -141,7 +141,7 @@
                                                 <td>{{ $receipt->formatted_total }}</td>
                                                 <td>{{ $receipt->payment_method->value }}</td>
                                                 <td><span class="insignia {{ $receipt->isVoided() ? 'insignia-roja' : 'insignia-verde' }}">{{ $receipt->status->value }}</span></td>
-                                                <td class="celda-acciones"><a href="{{ route('receipts.show', $receipt) }}">Ver</a></td>
+                                                <td class="celda-acciones"><a class="boton boton-secundario boton-pequeno" href="{{ route('receipts.show', $receipt) }}"><span class="icono icono-ver" aria-hidden="true"></span>Ver</a></td>
                                             </tr>
                                         @endforeach
                                     </tbody>

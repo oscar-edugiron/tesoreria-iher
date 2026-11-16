@@ -120,18 +120,18 @@
                                                 @endif
                                             </td>
                                             @canany(['enrollments.update', 'charges.create'])
-                                                <td>
+                                                <td class="celda-botones">
                                                     @can('enrollments.update')
-                                                        <a href="{{ route('enrollments.edit', $enrollment) }}">Corregir</a>
+                                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('enrollments.edit', $enrollment) }}"><span class="icono icono-editar" aria-hidden="true"></span>Corregir</a>
                                                         @if ($enrollment->isEnrolled())
-                                                            <a href="{{ route('enrollments.withdraw.form', $enrollment) }}">Retirar</a>
+                                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('enrollments.withdraw.form', $enrollment) }}"><span class="icono icono-salir" aria-hidden="true"></span>Retirar</a>
                                                         @else
-                                                            <a href="{{ route('enrollments.reenter.form', $enrollment) }}">Reingresar</a>
+                                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('enrollments.reenter.form', $enrollment) }}"><span class="icono icono-volver" aria-hidden="true"></span>Reingresar</a>
                                                         @endif
                                                     @endcan
                                                     @if ($enrollment->isEnrolled())
                                                         @can('charges.create')
-                                                            <a href="{{ route('enrollments.charges.preview', $enrollment) }}">Generar cargos</a>
+                                                            <a class="boton boton-principal boton-pequeno" href="{{ route('enrollments.charges.preview', $enrollment) }}"><span class="icono icono-mas" aria-hidden="true"></span>Generar cargos</a>
                                                         @endcan
                                                     @endif
                                                 </td>

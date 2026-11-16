@@ -1281,3 +1281,29 @@ td.acciones-en-linea form {
         border-bottom: 1px solid #000;
     }
 }
+
+/* Botones pequeños para acciones dentro de tablas */
+.boton-pequeno {
+    padding: 0.35rem 0.7rem;
+    border-radius: 0.6rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.boton-pequeno .icono {
+    width: 1rem;
+    height: 1rem;
+}
+
+td.celda-botones {
+    white-space: nowrap;
+}
+
+td .boton-pequeno {
+    margin: 0.15rem 0.35rem 0.15rem 0;
+    text-decoration: none;
+}
+
+td.celda-acciones .boton-pequeno {
+    margin-right: 0;
+}
