@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BillingScenario;
 use Tests\TestCase;
 
@@ -149,9 +150,9 @@ class PaymentRegistrationTest extends TestCase
             ->assertSee('value="120.50"', false)
             ->assertSee('name="submission_token"', false)
             ->assertSee('name="payment_method"', false)
-            ->assertSee('Efectivo')
-            ->assertSee('Depósito bancario')
-            ->assertSee('Transferencia')
+            ->assertSee('<option value="Efectivo"', false)
+            ->assertDontSee('Depósito bancario')
+            ->assertDontSee('Transferencia')
             ->assertSee('name="payment_reference"', false)
             ->assertSee('Registrar pago')
             ->assertDontSee('name="lines['.$paid->id.']', false)
@@ -398,11 +399,33 @@ class PaymentRegistrationTest extends TestCase
         $this->pay($admin, $student, $data)->assertSessionHasErrors('payment_method');
         $this->assertSame(0, Receipt::count());
 
-        foreach (['Efectivo', 'Depósito bancario', 'Transferencia'] as $method) {
-            $this->pay($admin, $student, $this->payload([$charge->id => '10.00'], ['payment_method' => $method]))->assertSessionHasNoErrors();
-        }
+        $this->pay($admin, $student, $this->payload([$charge->id => '10.00'], ['payment_method' => 'Efectivo']))->assertSessionHasNoErrors();
 
-        $this->assertSame(['Efectivo', 'Depósito bancario', 'Transferencia'], Receipt::orderBy('number')->get()->map(fn (Receipt $r): string => $r->payment_method->value)->all());
+        $this->assertSame(['Efectivo'], Receipt::orderBy('number')->get()->map(fn (Receipt $r): string => $r->payment_method->value)->all());
+    }
+
+    #[DataProvider('discontinuedPaymentMethods')]
+    public function test_only_cash_is_accepted_as_payment_method(string $method): void
+    {
+        $admin = $this->administrator();
+        $student = Student::factory()->create();
+        $charge = $this->charge($student);
+
+        $this->pay($admin, $student, $this->payload([$charge->id => '10.00'], ['payment_method' => $method]))
+            ->assertSessionHasErrors('payment_method');
+
+        $this->assertSame(0, Receipt::count());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function discontinuedPaymentMethods(): array
+    {
+        return [
+            'transferencia' => ['Transferencia'],
+            'deposito bancario' => ['Depósito bancario'],
+        ];
     }
 
     public function test_reference_is_optional_trimmed_and_limited(): void
@@ -509,14 +532,14 @@ class PaymentRegistrationTest extends TestCase
         $token = (string) Str::uuid();
 
         $this->actingAs($admin)->from(route('students.payments.create', $student))
-            ->post(route('students.payments.store', $student), $this->payload([$a->id => '9999.00'], ['payment_method' => 'Transferencia', 'payment_reference' => 'TR-77', 'submission_token' => $token]))
+            ->post(route('students.payments.store', $student), $this->payload([$a->id => '9999.00'], ['payment_method' => 'Efectivo', 'payment_reference' => 'TR-77', 'submission_token' => $token]))
             ->assertRedirect(route('students.payments.create', $student));
 
         $this->actingAs($admin)->get(route('students.payments.create', $student))->assertOk()
             ->assertSee('El monto no puede superar lo pendiente (L 500.00).')
             ->assertSee('value="9999.00"', false)
             ->assertSee('value="TR-77"', false)
-            ->assertSee('<option value="Transferencia" selected>', false)
+            ->assertSee('<option value="Efectivo" selected>', false)
             ->assertSee('value="700.00"', false);
         $this->assertSame(0, Receipt::count());
         $this->assertNotNull($b);

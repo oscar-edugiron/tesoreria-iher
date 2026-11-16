@@ -74,14 +74,14 @@ class ReceiptVoidTest extends TestCase
     public function test_confirmation_page_shows_the_receipt_and_the_warning(): void
     {
         $admin = $this->administrator();
-        $receipt = Receipt::factory()->create(['number' => 15, 'student_name' => 'María Elena López', 'total' => '1250.00', 'payment_method' => 'Transferencia']);
+        $receipt = Receipt::factory()->create(['number' => 15, 'student_name' => 'María Elena López', 'total' => '1250.00', 'payment_method' => 'Efectivo']);
 
         $this->actingAs($admin)->get(route('receipts.void.form', $receipt))->assertOk()
             ->assertSee('Anular recibo | Tesorería IHER')
             ->assertSee('000015')
             ->assertSee('María Elena López')
             ->assertSee('L 1,250.00')
-            ->assertSee('Transferencia')
+            ->assertSee('Efectivo')
             ->assertSee('Al anular, los cargos de este recibo volverán a quedar pendientes. El número no se reutiliza.')
             ->assertSee('name="void_reason"', false)
             ->assertSee(route('receipts.void', $receipt), false)

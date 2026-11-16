@@ -1,6 +1,6 @@
 # Tarifas, cobros, pagos y recibos (Fase 4)
 
-> **Estado: DISEÑO APROBADO CON CAMBIOS, IMPLEMENTACIÓN PROVISIONAL.** El 15 de noviembre de 2026 el responsable del proyecto respondió las preguntas R2, R3, R4 y R6 (ver «Decisiones tomadas»). Las demás (R1, R5, R7–R11) siguen sin respuesta de la directora y se implementan según «Supuestos provisionales».
+> **Estado: DISEÑO APROBADO CON CAMBIOS, IMPLEMENTACIÓN PROVISIONAL.** El 15 de noviembre de 2026 el responsable del proyecto respondió las preguntas R2, R3, R4 y R6 (ver «Decisiones tomadas»). Las demás (R1, R7–R11) siguen sin respuesta de la directora y se implementan según «Supuestos provisionales».
 
 ## Objetivo y alcance
 
@@ -184,7 +184,7 @@ Cada parte sigue TDD, con implementación por etapas, revisión de código y apr
 | Pregunta | Supuesto si no hay respuesta |
 |---|---|
 | R1 | Los conceptos y las tarifas empiezan vacíos; la institución los registra. No se inventa ningún monto. |
-| R5 | Formas de pago: Efectivo, Depósito bancario y Transferencia, con un campo opcional de referencia. |
+| R5 | La única forma de pago es Efectivo (decisión del responsable del proyecto, 16 de noviembre de 2026), con un campo opcional de referencia. La restricción CHECK de la tabla `receipts` aún admite los valores antiguos (Depósito bancario y Transferencia) y no se modifica. |
 | R7 | Retirar una matrícula no borra ni modifica sus cargos: siguen pendientes hasta que se decida la regla. |
 | R8 | No se registran deudas de años anteriores al uso del sistema. |
 | R9 | TES es un concepto de tipo `Otro`, con monto escrito a mano en cada cobro. |
@@ -198,7 +198,7 @@ Preguntas para la directora del IHER:
 - **R1. Conceptos y tarifas.** ¿Cuál es la lista completa de conceptos que se cobran y sus montos actuales por grado y carrera?
 - **R3. Anulación (detalle).** Ya se decidió que solo el Administrador anula. Falta confirmar qué debe quedar registrado y si se necesita una autorización adicional.
 - **R4. Recibos.** Por ahora la numeración es propia y empieza en 1. Falta confirmar si se usará un talonario preimpreso, qué datos debe llevar el recibo, cuántas copias se entregan y si tiene requisitos fiscales.
-- **R5. Formas de pago.** ¿Se recibe solo efectivo, o también depósitos y transferencias? ¿Se anota el número de comprobante del banco?
+- **R5. Formas de pago.** El responsable del proyecto decidió el 16 de noviembre de 2026 que solo se cobra en efectivo. Falta confirmar con la directora si se anota algún número de comprobante en la referencia opcional.
 - **R7. Retiros.** Cuando un estudiante se retira, ¿qué pasa con sus mensualidades pendientes?
 - **R8. Deudas históricas.** ¿Deben registrarse en el sistema deudas de años anteriores? ¿Con qué criterio?
 - **R9. TES.** ¿Cuánto se cobra por TES, a quiénes y en qué momento?

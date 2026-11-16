@@ -75,7 +75,7 @@ class ReceiptTest extends TestCase
             'student_name' => 'María Elena López Pineda',
             'student_dni' => '0601199001234',
             'issued_at' => '2026-11-15 14:35:00',
-            'payment_method' => 'Depósito bancario',
+            'payment_method' => 'Efectivo',
             'payment_reference' => 'BAC-998877',
             'received_by' => $collector->id,
         ]);
@@ -95,7 +95,7 @@ class ReceiptTest extends TestCase
             ->assertSee('L 1,250.00')
             ->assertSee('L 250.50')
             ->assertSee('L 1,500.50')
-            ->assertSee('Depósito bancario')
+            ->assertSee('Efectivo')
             ->assertSee('BAC-998877')
             ->assertSee('Recibido por: Carla Cajera')
             ->assertSee('Use Ctrl + P para imprimir')
@@ -189,7 +189,7 @@ class ReceiptTest extends TestCase
     {
         $admin = $this->administrator();
         Receipt::factory()->create(['number' => 1, 'student_name' => 'Antigua Alumna', 'issued_at' => '2026-01-10 08:00:00', 'total' => '10.00']);
-        Receipt::factory()->create(['number' => 3, 'student_name' => 'Reciente Alumno', 'issued_at' => '2026-03-10 08:00:00', 'total' => '3000.00', 'payment_method' => 'Transferencia']);
+        Receipt::factory()->create(['number' => 3, 'student_name' => 'Reciente Alumno', 'issued_at' => '2026-03-10 08:00:00', 'total' => '3000.00', 'payment_method' => 'Efectivo']);
         Receipt::factory()->voided()->create(['number' => 2, 'student_name' => 'Media Alumna', 'issued_at' => '2026-02-10 08:00:00', 'total' => '20.00']);
 
         $response = $this->actingAs($admin)->get(route('receipts.index'))->assertOk()
@@ -198,7 +198,7 @@ class ReceiptTest extends TestCase
             ->assertSee('000003')
             ->assertSee('10/03/2026 08:00')
             ->assertSee('L 3,000.00')
-            ->assertSee('Transferencia')
+            ->assertSee('Efectivo')
             ->assertSee('Anulado')
             ->assertSee('Emitido')
             ->assertSee('Ver');

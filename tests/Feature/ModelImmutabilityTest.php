@@ -98,7 +98,13 @@ class ModelImmutabilityTest extends TestCase
         $before = DB::table('receipts')->where('id', $receipt->id)->first();
 
         try {
-            $receipt->forceFill([$attribute => $value])->save();
+            if ($attribute === 'payment_method') {
+                // Solo existe Efectivo en el enum; se asigna el valor crudo para simular un cambio en la base.
+                $receipt->setRawAttributes([...$receipt->getAttributes(), $attribute => $value]);
+                $receipt->save();
+            } else {
+                $receipt->forceFill([$attribute => $value])->save();
+            }
             $this->fail("Se pudo modificar {$attribute} de un recibo.");
         } catch (LogicException $exception) {
             $this->assertStringContainsString($attribute, $exception->getMessage());

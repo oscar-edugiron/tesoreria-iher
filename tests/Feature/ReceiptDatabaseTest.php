@@ -52,8 +52,7 @@ class ReceiptDatabaseTest extends TestCase
         $this->assertSame('Emitido', ReceiptStatus::Issued->value);
         $this->assertSame('Anulado', ReceiptStatus::Voided->value);
         $this->assertSame('Efectivo', PaymentMethod::Cash->value);
-        $this->assertSame('Depósito bancario', PaymentMethod::BankDeposit->value);
-        $this->assertSame('Transferencia', PaymentMethod::Transfer->value);
+        $this->assertSame(['Efectivo'], array_column(PaymentMethod::cases(), 'value'));
     }
 
     public function test_counter_table_starts_with_a_single_row_at_zero(): void
