@@ -1307,3 +1307,355 @@ td .boton-pequeno {
 td.celda-acciones .boton-pequeno {
     margin-right: 0;
 }
+
+/* --- Panel de inicio (tablero) --------------------------------------------------- */
+.encabezado-pagina .selector-anio {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-left: auto;
+}
+
+.selector-anio label {
+    color: var(--texto-suave);
+    font-weight: bold;
+}
+
+.selector-anio select {
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--borde-campo);
+    border-radius: var(--radio-campo);
+    background: var(--superficie-solida);
+    color: var(--texto);
+    font: inherit;
+}
+
+.tablero-cifras {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.tarjeta-cifra {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1.25rem 1.4rem;
+    border-radius: 1.5rem;
+    background: var(--amarillo);
+    box-shadow: var(--sombra-suave);
+    color: var(--negro);
+}
+
+.tarjeta-cifra-oscura {
+    background: var(--negro);
+    color: #fff;
+}
+
+.tarjeta-cifra-numero {
+    padding-right: 3rem;
+    font-size: 1.9rem;
+    font-weight: bold;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.tarjeta-cifra-etiqueta {
+    font-size: 0.95rem;
+    font-weight: bold;
+}
+
+.tarjeta-cifra-detalle {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.tarjeta-cifra-enlace {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 50%;
+    background: var(--negro);
+    color: #fff;
+    text-decoration: none;
+}
+
+.tarjeta-cifra-oscura .tarjeta-cifra-enlace {
+    background: var(--amarillo);
+    color: var(--negro);
+}
+
+.tarjeta-cifra-enlace:hover {
+    transform: scale(1.08);
+}
+
+.icono-flecha-arriba {
+    --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17L17 7M8 7h9v9'/%3E%3C/svg%3E");
+}
+
+.tablero-rejilla {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.tablero-rejilla .panel {
+    margin-bottom: 0;
+}
+
+.grafico h2 {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
+}
+
+.grafico-anillo-contenedor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.grafico-anillo {
+    position: relative;
+    flex: none;
+    width: 11rem;
+    height: 11rem;
+}
+
+.grafico-anillo svg {
+    width: 100%;
+    height: 100%;
+}
+
+.anillo-pista {
+    stroke: var(--negro);
+}
+
+.anillo-pagado {
+    stroke: var(--amarillo);
+}
+
+.grafico-anillo-centro {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2.4rem;
+    text-align: center;
+}
+
+.grafico-anillo-etiqueta {
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+}
+
+.grafico-anillo-monto {
+    font-size: 0.85rem;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.grafico-leyenda {
+    flex: 1;
+    min-width: 12rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.grafico-leyenda li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--linea);
+}
+
+.grafico-leyenda li:last-child {
+    border-bottom: 0;
+}
+
+.grafico-leyenda strong {
+    margin-left: auto;
+}
+
+.leyenda-punto {
+    flex: none;
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 50%;
+}
+
+.leyenda-pagado {
+    background: var(--amarillo);
+}
+
+.leyenda-pendiente {
+    background: var(--negro);
+}
+
+.grafico-lineas {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.grafico-guia {
+    stroke: var(--borde);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+}
+
+.grafico-texto {
+    fill: var(--texto-suave);
+    font-size: 12px;
+}
+
+.grafico-area {
+    fill: var(--amarillo);
+    fill-opacity: 0.3;
+}
+
+.grafico-linea {
+    stroke: var(--amarillo-oscuro);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.grafico-punto {
+    fill: var(--negro);
+}
+
+.grafico-barras {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.grafico-barras li {
+    display: grid;
+    grid-template-columns: minmax(5rem, 9rem) 1fr 2.5rem;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.grafico-barras-pista {
+    display: block;
+    height: 0.9rem;
+    border-radius: 999px;
+    background: var(--gris-suave);
+    overflow: hidden;
+}
+
+.grafico-barras-relleno {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--amarillo);
+}
+
+.grafico-barras-cantidad {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.grafico-vacio {
+    margin: 0;
+    color: var(--texto-suave);
+}
+
+.actividad {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.actividad li {
+    border-bottom: 1px solid var(--linea);
+}
+
+.actividad li:last-child {
+    border-bottom: 0;
+}
+
+.actividad-enlace {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.75rem 0;
+    color: var(--texto);
+    text-decoration: none;
+}
+
+.actividad-enlace:hover .actividad-titulo {
+    text-decoration: underline;
+    text-decoration-color: var(--amarillo);
+}
+
+.actividad-icono {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.9rem;
+    background: var(--amarillo-suave);
+    color: var(--negro);
+}
+
+.actividad-texto {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.actividad-titulo {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.actividad-fecha {
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+}
+
+.actividad-monto {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+}
+
+@media (max-width: 60rem) {
+    .tablero-rejilla {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .encabezado-pagina {
+        flex-wrap: wrap;
+    }
+
+    .encabezado-pagina .selector-anio {
+        margin-left: 0;
+    }
+}

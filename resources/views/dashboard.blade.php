@@ -58,52 +58,167 @@
                         <h1>Panel de tesorería</h1>
                         <p>Bienvenido, {{ auth()->user()->name }}.</p>
                     </div>
+                    @if ($hasModules && $years !== [])
+                        <form class="selector-anio" method="GET" action="{{ route('dashboard') }}">
+                            <label for="year">Año</label>
+                            <select id="year" name="year">
+                                @foreach ($years as $option)
+                                    <option value="{{ $option }}" @selected($option === $year)>{{ $option }}</option>
+                                @endforeach
+                            </select>
+                            <button class="boton boton-secundario" type="submit">Ver</button>
+                        </form>
+                    @endif
                 </div>
                 @if (session('status'))
                     <p class="exito" role="status">{{ session('status') }}</p>
                 @endif
-                <div class="accesos">
-                    @can('users.view')
-                        <a class="acceso" href="{{ route('users.index') }}">
-                            <span class="acceso-icono"><span class="icono icono-usuarios" aria-hidden="true"></span></span>
-                            <span class="acceso-nombre">Administrar usuarios</span>
-                            <span class="acceso-descripcion">Cuentas de acceso y roles del personal.</span>
-                        </a>
-                    @endcan
-                    @can('students.view')
-                        <a class="acceso" href="{{ route('students.index') }}">
-                            <span class="acceso-icono"><span class="icono icono-estudiantes" aria-hidden="true"></span></span>
-                            <span class="acceso-nombre">Estudiantes</span>
-                            <span class="acceso-descripcion">Registro y consulta de estudiantes.</span>
-                        </a>
-                    @endcan
-                    @can('receipts.view')
-                        <a class="acceso" href="{{ route('receipts.index') }}">
-                            <span class="acceso-icono"><span class="icono icono-recibos" aria-hidden="true"></span></span>
-                            <span class="acceso-nombre">Recibos</span>
-                            <span class="acceso-descripcion">Consulta de los recibos emitidos.</span>
-                        </a>
-                    @endcan
-                    @can('catalogs.manage')
-                        <a class="acceso" href="{{ route('catalogs.home') }}">
-                            <span class="acceso-icono"><span class="icono icono-academico" aria-hidden="true"></span></span>
-                            <span class="acceso-nombre">Organización académica</span>
-                            <span class="acceso-descripcion">Años, grados, carreras, jornadas y secciones.</span>
-                        </a>
-                    @endcan
-                    @can('fees.manage')
-                        <a class="acceso" href="{{ route('charge-concepts.index') }}">
-                            <span class="acceso-icono"><span class="icono icono-conceptos" aria-hidden="true"></span></span>
-                            <span class="acceso-nombre">Conceptos de cobro</span>
-                            <span class="acceso-descripcion">Tipos de cobro que se pueden aplicar.</span>
-                        </a>
-                        <a class="acceso" href="{{ route('fees.index') }}">
-                            <span class="acceso-icono"><span class="icono icono-tarifas" aria-hidden="true"></span></span>
-                            <span class="acceso-nombre">Tarifas</span>
-                            <span class="acceso-descripcion">Montos de cada concepto de cobro.</span>
-                        </a>
-                    @endcan
-                </div>
+                @if (! $hasModules)
+                    <p class="aviso">Tu usuario aún no tiene módulos asignados. Pide al administrador que te dé acceso.</p>
+                @else
+                    <div class="tablero-cifras">
+                        @if ($students !== null)
+                            <div class="tarjeta-cifra tarjeta-cifra-amarilla">
+                                <a class="tarjeta-cifra-enlace" href="{{ route('students.index') }}"><span class="icono icono-flecha-arriba" aria-hidden="true"></span><span class="solo-lectores">Ver estudiantes</span></a>
+                                <span class="tarjeta-cifra-numero">{{ $students['enrolled'] }}</span>
+                                <span class="tarjeta-cifra-etiqueta">Estudiantes matriculados</span>
+                                <span class="tarjeta-cifra-detalle">Año {{ $year }}</span>
+                            </div>
+                        @endif
+                        @if ($money !== null)
+                            <div class="tarjeta-cifra tarjeta-cifra-amarilla">
+                                <a class="tarjeta-cifra-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-flecha-arriba" aria-hidden="true"></span><span class="solo-lectores">Ver recibos</span></a>
+                                <span class="tarjeta-cifra-numero">{{ $money['today'] }}</span>
+                                <span class="tarjeta-cifra-etiqueta">Cobrado hoy</span>
+                            </div>
+                            <div class="tarjeta-cifra tarjeta-cifra-amarilla">
+                                <a class="tarjeta-cifra-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-flecha-arriba" aria-hidden="true"></span><span class="solo-lectores">Ver recibos</span></a>
+                                <span class="tarjeta-cifra-numero">{{ $money['month'] }}</span>
+                                <span class="tarjeta-cifra-etiqueta">Cobrado este mes</span>
+                            </div>
+                            <div class="tarjeta-cifra tarjeta-cifra-oscura">
+                                <a class="tarjeta-cifra-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-flecha-arriba" aria-hidden="true"></span><span class="solo-lectores">Ver recibos</span></a>
+                                <span class="tarjeta-cifra-numero">{{ $money['balance'] }}</span>
+                                <span class="tarjeta-cifra-etiqueta">Saldo pendiente</span>
+                            </div>
+                        @endif
+                    </div>
+
+                    @if ($year === null)
+                        <p class="aviso">Aún no hay años académicos registrados.</p>
+                    @endif
+
+                    @if ($money !== null && $money['charges'] !== null)
+                        <div class="tablero-rejilla">
+                            <section class="panel grafico" aria-labelledby="titulo-cargos">
+                                <h2 id="titulo-cargos">Cargos del año {{ $year }}</h2>
+                                <div class="grafico-anillo-contenedor">
+                                    <div class="grafico-anillo">
+                                        <svg viewBox="0 0 120 120" role="img" aria-label="Cargos del año {{ $year }}: {{ $money['charges']['percent'] }}% pagado. Pagado {{ $money['charges']['paid'] }}, pendiente {{ $money['charges']['pending'] }}.">
+                                            <circle class="anillo-pista" cx="60" cy="60" r="48" pathLength="100" fill="none" stroke-width="14" stroke-dasharray="{{ $money['charges']['ring']['trackDash'] }}" transform="rotate(-90 60 60)"></circle>
+                                            <circle class="anillo-pagado" cx="60" cy="60" r="48" pathLength="100" fill="none" stroke-width="14" stroke-dasharray="{{ $money['charges']['ring']['paidDash'] }}" transform="rotate(-90 60 60)"></circle>
+                                        </svg>
+                                        <span class="grafico-anillo-centro">
+                                            <span class="grafico-anillo-etiqueta">Total</span>
+                                            <span class="grafico-anillo-monto">{{ $money['charges']['total'] }}</span>
+                                        </span>
+                                    </div>
+                                    <ul class="grafico-leyenda">
+                                        <li><span class="leyenda-punto leyenda-pagado" aria-hidden="true"></span><span>Pagado ({{ $money['charges']['percent'] }}%)</span><strong class="monto">{{ $money['charges']['paid'] }}</strong></li>
+                                        <li><span class="leyenda-punto leyenda-pendiente" aria-hidden="true"></span><span>Pendiente</span><strong class="monto">{{ $money['charges']['pending'] }}</strong></li>
+                                    </ul>
+                                </div>
+                                <table class="solo-lectores">
+                                    <caption>Cargos del año {{ $year }}</caption>
+                                    <thead><tr><th scope="col">Concepto</th><th scope="col">Monto</th></tr></thead>
+                                    <tbody>
+                                        <tr><th scope="row">Total</th><td>{{ $money['charges']['total'] }}</td></tr>
+                                        <tr><th scope="row">Pagado</th><td>{{ $money['charges']['paid'] }}</td></tr>
+                                        <tr><th scope="row">Pendiente</th><td>{{ $money['charges']['pending'] }}</td></tr>
+                                    </tbody>
+                                </table>
+                            </section>
+
+                            <section class="panel grafico" aria-labelledby="titulo-ingresos">
+                                <h2 id="titulo-ingresos">Ingresos por mes {{ $year }}</h2>
+                                @php($chart = $money['income']['chart'])
+                                <svg class="grafico-lineas" viewBox="0 0 {{ $chart['width'] }} {{ $chart['height'] }}" role="img" aria-label="Ingresos por mes de {{ $year }}, de enero a diciembre.">
+                                    @foreach ($chart['guides'] as $guide)
+                                        <line class="grafico-guia" x1="96" x2="616" y1="{{ $guide['y'] }}" y2="{{ $guide['y'] }}"></line>
+                                        <text class="grafico-texto" x="88" y="{{ $guide['textY'] }}" text-anchor="end">{{ $guide['label'] }}</text>
+                                    @endforeach
+                                    <polygon class="grafico-area" points="{{ $chart['area'] }}"></polygon>
+                                    <polyline class="grafico-linea" fill="none" points="{{ $chart['points'] }}"></polyline>
+                                    @foreach ($chart['dots'] as $dot)
+                                        <circle class="grafico-punto" cx="{{ $dot['x'] }}" cy="{{ $dot['y'] }}" r="3.5"></circle>
+                                    @endforeach
+                                    @foreach ($chart['labels'] as $label)
+                                        <text class="grafico-texto" x="{{ $label['x'] }}" y="276" text-anchor="middle">{{ $label['text'] }}</text>
+                                    @endforeach
+                                </svg>
+                                <table class="solo-lectores">
+                                    <caption>Ingresos por mes {{ $year }}</caption>
+                                    <thead><tr><th scope="col">Mes</th><th scope="col">Monto</th></tr></thead>
+                                    <tbody>
+                                        @foreach ($money['income']['rows'] as $row)
+                                            <tr><th scope="row">{{ $row['month'] }}</th><td>{{ $row['amount'] }}</td></tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </section>
+                        </div>
+                    @endif
+
+                    @if ($students !== null || $money !== null)
+                        <div class="tablero-rejilla">
+                            @if ($students !== null)
+                                <section class="panel grafico" aria-labelledby="titulo-grados">
+                                    <h2 id="titulo-grados">Matriculados por grado</h2>
+                                    @if ($students['grades'] === [])
+                                        <p class="grafico-vacio">Aún no hay estudiantes matriculados en {{ $year }}.</p>
+                                    @else
+                                        <ul class="grafico-barras">
+                                            @foreach ($students['grades'] as $grade)
+                                                <li>
+                                                    <span class="grafico-barras-nombre">{{ $grade['name'] }}</span>
+                                                    <span class="grafico-barras-pista" aria-hidden="true"><span class="grafico-barras-relleno" style="width: {{ $grade['width'] }}%"></span></span>
+                                                    <strong class="grafico-barras-cantidad">{{ $grade['count'] }}</strong>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                </section>
+                            @endif
+
+                            @if ($money !== null)
+                                <section class="panel grafico" aria-labelledby="titulo-recibos">
+                                    <h2 id="titulo-recibos">Últimos recibos</h2>
+                                    @if ($money['receipts'] === [])
+                                        <p class="grafico-vacio">Aún no hay recibos.</p>
+                                    @else
+                                        <ul class="actividad">
+                                            @foreach ($money['receipts'] as $receipt)
+                                                <li>
+                                                    <a class="actividad-enlace" href="{{ $receipt['url'] }}">
+                                                        <span class="actividad-icono"><span class="icono icono-recibos" aria-hidden="true"></span></span>
+                                                        <span class="actividad-texto">
+                                                            <span class="actividad-titulo">Recibo N.º {{ $receipt['number'] }} · {{ $receipt['student'] }}</span>
+                                                            <span class="actividad-fecha">{{ $receipt['date'] }}</span>
+                                                        </span>
+                                                        <span class="actividad-monto">
+                                                            <strong class="monto">{{ $receipt['total'] }}</strong>
+                                                            <span class="insignia {{ $receipt['voided'] ? 'insignia-roja' : 'insignia-verde' }}">{{ $receipt['status'] }}</span>
+                                                        </span>
+                                                    </a>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                </section>
+                            @endif
+                        </div>
+                    @endif
+                @endif
             </main>
         </div>
     </div>

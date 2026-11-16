@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ChargeConceptController;
 use App\Http\Controllers\ChargeController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\FeeController;
 use App\Http\Controllers\PaymentController;
@@ -24,7 +25,7 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void {
-    Route::view('/panel', 'dashboard')->middleware('can:dashboard.view')->name('dashboard');
+    Route::get('/panel', DashboardController::class)->middleware('can:dashboard.view')->name('dashboard');
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
     Route::get('/users', [UserController::class, 'index'])->middleware('can:users.view')->name('users.index');
     Route::get('/users/create', [UserController::class, 'create'])->middleware('can:users.create')->name('users.create');

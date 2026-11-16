@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -109,27 +110,28 @@ class ApplicationShellTest extends TestCase
         $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Sin rol');
     }
 
-    public function test_dashboard_shows_a_card_for_each_allowed_module_and_the_welcome_message(): void
+    public function test_dashboard_shows_the_welcome_message_and_the_summary_cards(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $admin = User::factory()->create(['name' => 'Ana Directora'])->assignRole('Administrador');
+        AcademicYear::factory()->create();
 
-        $response = $this->actingAs($admin)->get(route('dashboard'))->assertOk()
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()
             ->assertSee('Panel de tesorería')
             ->assertSee('Bienvenido, Ana Directora.')
-            ->assertSee('Administrar usuarios');
-
-        foreach (['users.index', 'students.index', 'receipts.index', 'catalogs.home', 'charge-concepts.index', 'fees.index'] as $name) {
-            $response->assertSee('class="acceso" href="'.route($name).'"', false);
-        }
+            ->assertSee('Estudiantes matriculados')
+            ->assertSee('Cobrado hoy')
+            ->assertSee('Cobrado este mes')
+            ->assertSee('Saldo pendiente');
     }
 
-    public function test_dashboard_without_module_permissions_shows_no_cards(): void
+    public function test_dashboard_without_module_permissions_shows_the_no_modules_notice(): void
     {
         $user = $this->userWith(['dashboard.view']);
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk()
-            ->assertDontSee('class="acceso"', false);
+            ->assertSee('Tu usuario aún no tiene módulos asignados. Pide al administrador que te dé acceso.')
+            ->assertDontSee('class="tarjeta-cifra', false);
     }
 
     public function test_login_form_keeps_its_fields_and_has_no_scripts(): void
