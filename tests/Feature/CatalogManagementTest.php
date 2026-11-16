@@ -200,7 +200,7 @@ class CatalogManagementTest extends TestCase
 
         $this->actingAs($admin)->get("/catalogs/{$catalog}")->assertOk()
             ->assertSee("{$title} | Tesorería IHER")
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee('No hay registros en este catálogo.')
             ->assertSee(route('catalogs.create', $catalog), false)
             ->assertSee(route('catalogs.home'), false);
@@ -241,7 +241,7 @@ class CatalogManagementTest extends TestCase
 
         $response = $this->actingAs($admin)->get("/catalogs/{$catalog}/create")->assertOk()
             ->assertSee('Crear '.$lower.' | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee('name="name"', false)
             ->assertSee('Cancelar')
             ->assertSee(route('catalogs.store', $catalog), false);

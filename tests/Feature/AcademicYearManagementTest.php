@@ -93,7 +93,7 @@ class AcademicYearManagementTest extends TestCase
 
         $this->actingAs($admin)->get('/academic-years')->assertOk()
             ->assertSee('Años académicos | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee('No hay años académicos registrados.')
             ->assertSee(route('academic-years.create'), false)
             ->assertSee(route('catalogs.home'), false);

@@ -160,7 +160,7 @@ class EnrollmentManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('enrollments.create', $student))->assertOk()
             ->assertSee('Matricular estudiante | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee('Ana Lucía Pérez')
             ->assertSee('0601-1990-01234')
             ->assertSeeInOrder(['2028', '2026'])
@@ -377,7 +377,7 @@ class EnrollmentManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('enrollments.edit', $enrollment))->assertOk()
             ->assertSee('Corregir matrícula | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee($enrollment->student->first_names)
             ->assertSee($enrollment->student->formatted_dni)
             ->assertSee('Grado antiguo (inactivo)')

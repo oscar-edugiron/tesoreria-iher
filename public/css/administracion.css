@@ -1136,3 +1136,8 @@ td[colspan] {
         border-radius: 0;
     }
 }
+
+/* --- Panel de formulario de ancho cómodo (etapa 2A) ------------------------------ */
+.panel-formulario {
+    max-width: 40rem;
+}

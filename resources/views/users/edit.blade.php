@@ -7,27 +7,85 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="contenedor">
-        <div class="tarjeta">
-            <p class="institucion">IHER · Choluteca</p>
-            <h1>Editar usuario</h1>
-            @can('users.view')
-                <p><a href="{{ route('users.index') }}">Volver a usuarios</a></p>
-            @else
-                <p><a href="{{ route('dashboard') }}">Volver al panel</a></p>
-            @endcan
-            @if ($errors->any())
-                <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-            @endif
-            <form method="POST" action="{{ route('users.update', $user) }}">
-                @csrf
-                @method('PUT')
-                <div class="campo"><label for="name">Nombre</label><input id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="255" required></div>
-                <div class="campo"><label for="email">Correo electrónico</label><input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" maxlength="255" required></div>
-                <div class="campo"><label for="role">Rol</label><select id="role" name="role" required><option value="">Seleccione un rol</option>@foreach ($roles as $role)<option value="{{ $role }}" @selected(old('role', $user->getRoleNames()->first()) === $role)>{{ $role }}</option>@endforeach</select></div>
-                <button type="submit">Guardar cambios</button>
-            </form>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace activo" href="{{ route('users.index') }}" aria-current="page"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                @can('users.view')
+                    <a class="enlace-volver" href="{{ route('users.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a usuarios</a>
+                @else
+                    <a class="enlace-volver" href="{{ route('dashboard') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver al panel</a>
+                @endcan
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-usuarios" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Editar usuario</h1>
+                        <p>Actualice el nombre, el correo y el rol de la cuenta.</p>
+                    </div>
+                </div>
+                <section class="panel panel-formulario" aria-label="Datos del usuario">
+                    @if ($errors->any())
+                        <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                    @endif
+                    <form method="POST" action="{{ route('users.update', $user) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="campo"><label for="name">Nombre</label><input id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="255" required></div>
+                        <div class="campo"><label for="email">Correo electrónico</label><input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" maxlength="255" required></div>
+                        <div class="campo"><label for="role">Rol</label><select id="role" name="role" required><option value="">Seleccione un rol</option>@foreach ($roles as $role)<option value="{{ $role }}" @selected(old('role', $user->getRoleNames()->first()) === $role)>{{ $role }}</option>@endforeach</select></div>
+                        <div class="acciones">
+                            <button class="boton boton-principal" type="submit">Guardar cambios</button>
+                            @can('users.view')
+                                <a class="boton boton-secundario" href="{{ route('users.index') }}">Cancelar</a>
+                            @else
+                                <a class="boton boton-secundario" href="{{ route('dashboard') }}">Cancelar</a>
+                            @endcan
+                        </div>
+                    </form>
+                </section>
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>

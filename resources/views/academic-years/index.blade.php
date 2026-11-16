@@ -7,52 +7,107 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="pagina">
-        <p class="institucion">IHER · Choluteca</p>
-        <h1>Años académicos</h1>
-        <p><a href="{{ route('catalogs.home') }}">Volver a organización académica</a></p>
-        <p><a href="{{ route('academic-years.create') }}">Crear año académico</a></p>
-        @if (session('status'))
-            <p class="exito" role="status">{{ session('status') }}</p>
-        @endif
-        @if ($errors->any())
-            <div class="error" role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
-        @endif
-        <div class="tabla-contenedor">
-            <table>
-                <thead><tr><th>Año</th><th>Estado</th><th>Acciones</th></tr></thead>
-                <tbody>
-                    @forelse ($academicYears as $academicYear)
-                        <tr>
-                            <td>{{ $academicYear->year }}</td>
-                            <td>{{ $academicYear->is_active ? 'Activo' : 'Inactivo' }}</td>
-                            <td>
-                                <a href="{{ route('academic-years.edit', $academicYear) }}">Editar</a>
-                                @if ($academicYear->is_active)
-                                    <form method="POST" action="{{ route('academic-years.deactivate', $academicYear) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit">Desactivar</button>
-                                    </form>
-                                @else
-                                    <form method="POST" action="{{ route('academic-years.activate', $academicYear) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit">Reactivar</button>
-                                    </form>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="3">No hay años académicos registrados.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @can('catalogs.manage')
+                    <a class="lateral-enlace activo" href="{{ route('catalogs.home') }}" aria-current="page"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('catalogs.home') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a organización académica</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-reloj" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Años académicos</h1>
+                        <p>Períodos de matrícula y su estado.</p>
+                    </div>
+                </div>
+                @if (session('status'))
+                    <p class="exito" role="status">{{ session('status') }}</p>
+                @endif
+                @if ($errors->any())
+                    <div class="error" role="alert">
+                        @foreach ($errors->all() as $error)
+                            <p>{{ $error }}</p>
+                        @endforeach
+                    </div>
+                @endif
+                <section class="panel" aria-label="Listado de años académicos">
+                    <div class="herramientas">
+                        <a class="boton boton-principal" href="{{ route('academic-years.create') }}"><span class="icono icono-mas" aria-hidden="true"></span>Crear año académico</a>
+                    </div>
+                    <div class="tabla-contenedor">
+                        <table>
+                            <thead><tr><th>Año</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <tbody>
+                                @forelse ($academicYears as $academicYear)
+                                    <tr>
+                                        <td>{{ $academicYear->year }}</td>
+                                        <td><span class="insignia {{ $academicYear->is_active ? 'insignia-verde' : 'insignia-gris' }}">{{ $academicYear->is_active ? 'Activo' : 'Inactivo' }}</span></td>
+                                        <td class="celda-acciones">
+                                            <a class="boton boton-icono" href="{{ route('academic-years.edit', $academicYear) }}" title="Editar" aria-label="Editar"><span class="icono icono-editar" aria-hidden="true"></span><span class="solo-lectores">Editar</span></a>
+                                            @if ($academicYear->is_active)
+                                                <form method="POST" action="{{ route('academic-years.deactivate', $academicYear) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button class="boton boton-secundario" type="submit">Desactivar</button>
+                                                </form>
+                                            @else
+                                                <form method="POST" action="{{ route('academic-years.activate', $academicYear) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button class="boton boton-secundario" type="submit">Reactivar</button>
+                                                </form>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="3">No hay años académicos registrados.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>

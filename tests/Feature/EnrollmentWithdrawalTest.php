@@ -32,7 +32,7 @@ class EnrollmentWithdrawalTest extends TestCase
 
         $this->actingAs($admin)->get(route('enrollments.withdraw.form', $enrollment))->assertOk()
             ->assertSee('Retirar matrícula | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee($enrollment->student->first_names)
             ->assertSee($enrollment->student->formatted_dni)
             ->assertSee('name="withdrawn_on"', false)
@@ -241,7 +241,7 @@ class EnrollmentWithdrawalTest extends TestCase
 
         $this->actingAs($admin)->get(route('enrollments.reenter.form', $enrollment))->assertOk()
             ->assertSee('Reingresar | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee($enrollment->student->first_names)
             ->assertSee((string) $enrollment->academicYear->year)
             ->assertSee($enrollment->grade->name)
