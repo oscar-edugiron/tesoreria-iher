@@ -7,62 +7,112 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="contenedor">
-        <div class="tarjeta tarjeta-ancha recibo">
-            <nav class="no-imprimir" aria-label="Navegación del recibo">
-                <a href="{{ route('receipts.index') }}">Volver a recibos</a>
-                @can('charges.view')
-                    · <a href="{{ route('students.account', $receipt->student_id) }}">Estado de cuenta</a>
-                @endcan
-                @if (! $receipt->isVoided())
-                    @can('receipts.void')
-                        · <a href="{{ route('receipts.void.form', $receipt) }}">Anular recibo</a>
-                    @endcan
-                @endif
-            </nav>
-            @if (session('status'))
-                <p class="exito no-imprimir" role="status">{{ session('status') }}</p>
-            @endif
-            @if ($errors->any())
-                <div class="error no-imprimir" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-            @endif
-            <p class="nota-pantalla no-imprimir">Use Ctrl + P para imprimir</p>
+    <div class="app">
+        <aside class="lateral no-imprimir">
             <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
-            <p class="institucion">Instituto Hondureño de Educación por Radio — Choluteca</p>
-            <h1>Recibo n.º {{ $receipt->formatted_number }}</h1>
-            @if ($receipt->isVoided())
-                <div class="sello-anulado" role="alert">
-                    <p class="sello-titulo">ANULADO</p>
-                    <p>Fecha: {{ $receipt->voided_at->format('d/m/Y H:i') }}</p>
-                    <p>Anulado por: {{ $receipt->voided_by_name }}</p>
-                    <p>Motivo: {{ $receipt->void_reason }}</p>
-                </div>
-            @endif
-            <dl class="ficha">
-                <dt>Fecha y hora</dt><dd>{{ $receipt->issued_at->format('d/m/Y H:i') }}</dd>
-                <dt>Estudiante</dt><dd>{{ $receipt->student_name }}</dd>
-                <dt>DNI</dt><dd>{{ $receipt->formatted_student_dni ?? 'Sin DNI' }}</dd>
-            </dl>
-            <div class="tabla-contenedor">
-                <table>
-                    <thead><tr><th>Descripción</th><th>Monto</th></tr></thead>
-                    <tbody>
-                        @foreach ($receipt->payments as $payment)
-                            <tr>
-                                <td>{{ $payment->description }}</td>
-                                <td>{{ $payment->formatted_amount }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <p><strong>Total: {{ $receipt->formatted_total }}</strong></p>
-            <p>Forma de pago: {{ $receipt->payment_method->value }}</p>
-            @if ($receipt->payment_reference !== null)
-                <p>Referencia: {{ $receipt->payment_reference }}</p>
-            @endif
-            <p>Recibido por: {{ $receipt->received_by_name }}</p>
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace activo" href="{{ route('receipts.index') }}" aria-current="page"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <nav class="acciones no-imprimir" aria-label="Navegación del recibo">
+                    <a class="boton boton-secundario" href="{{ route('receipts.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a recibos</a>
+                    @can('charges.view')
+                        <a class="boton boton-secundario" href="{{ route('students.account', $receipt->student_id) }}"><span class="icono icono-cuenta" aria-hidden="true"></span>Estado de cuenta</a>
+                    @endcan
+                    @if (! $receipt->isVoided())
+                        @can('receipts.void')
+                            <a class="boton boton-peligro" href="{{ route('receipts.void.form', $receipt) }}"><span class="icono icono-anular" aria-hidden="true"></span>Anular recibo</a>
+                        @endcan
+                    @endif
+                </nav>
+                @if (session('status'))
+                    <p class="exito no-imprimir" role="status">{{ session('status') }}</p>
+                @endif
+                @if ($errors->any())
+                    <div class="error no-imprimir" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                @endif
+                <p class="nota-pantalla no-imprimir">Use Ctrl + P para imprimir</p>
+                <section class="panel recibo-hoja recibo" aria-label="Recibo">
+                    <div class="recibo-cabecera">
+                        <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+                        <p class="institucion">Instituto Hondureño de Educación por Radio — Choluteca</p>
+                    </div>
+                    <h1>Recibo n.º {{ $receipt->formatted_number }}</h1>
+                    @if ($receipt->isVoided())
+                        <div class="sello-anulado" role="alert">
+                            <p class="sello-titulo">ANULADO</p>
+                            <p>Fecha: {{ $receipt->voided_at->format('d/m/Y H:i') }}</p>
+                            <p>Anulado por: {{ $receipt->voided_by_name }}</p>
+                            <p>Motivo: {{ $receipt->void_reason }}</p>
+                        </div>
+                    @endif
+                    <dl class="ficha ficha-doble">
+                        <div><dt>Fecha y hora</dt><dd>{{ $receipt->issued_at->format('d/m/Y H:i') }}</dd></div>
+                        <div><dt>Estudiante</dt><dd>{{ $receipt->student_name }}</dd></div>
+                        <div><dt>DNI</dt><dd>{{ $receipt->formatted_student_dni ?? 'Sin DNI' }}</dd></div>
+                    </dl>
+                    <div class="tabla-contenedor">
+                        <table>
+                            <thead><tr><th>Descripción</th><th class="monto">Monto</th></tr></thead>
+                            <tbody>
+                                @foreach ($receipt->payments as $payment)
+                                    <tr>
+                                        <td>{{ $payment->description }}</td>
+                                        <td class="monto">{{ $payment->formatted_amount }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="total-destacado"><strong>Total: {{ $receipt->formatted_total }}</strong></p>
+                    <div class="recibo-pie">
+                        <p>Forma de pago: {{ $receipt->payment_method->value }}</p>
+                        @if ($receipt->payment_reference !== null)
+                            <p>Referencia: {{ $receipt->payment_reference }}</p>
+                        @endif
+                        <p>Recibido por: {{ $receipt->received_by_name }}</p>
+                    </div>
+                </section>
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>

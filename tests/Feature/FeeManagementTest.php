@@ -160,7 +160,7 @@ class FeeManagementTest extends TestCase
 
         $this->actingAs($admin)->get('/fees')->assertOk()
             ->assertSee('Tarifas | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee('No hay tarifas registradas.')
             ->assertSee(route('fees.create'), false)
             ->assertSee(route('dashboard'), false)

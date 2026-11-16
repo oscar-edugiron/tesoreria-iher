@@ -1141,3 +1141,143 @@ td[colspan] {
 .panel-formulario {
     max-width: 40rem;
 }
+
+/* --- Dinero: montos, filas en línea y recibo (etapa 2B) --------------------------- */
+.monto {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+td.acciones-en-linea form {
+    display: inline-block;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.total-destacado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin: 0.5rem 0 1.25rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 1rem;
+    background: var(--amarillo-suave);
+    box-shadow: inset 0 0 0 1px rgba(253, 185, 19, 0.45);
+    font-size: 1.3rem;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.fila-pago {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0 1.25rem;
+}
+
+.tabla-cobro td .casilla {
+    white-space: nowrap;
+}
+
+.tabla-cobro td input[type="text"] {
+    min-width: 7rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.recibo-hoja {
+    max-width: 48rem;
+    margin: 0 auto 1.5rem;
+    padding: 2rem;
+}
+
+.recibo-hoja .logo {
+    width: 9rem;
+    margin-bottom: 0.75rem;
+}
+
+.recibo-cabecera {
+    text-align: center;
+}
+
+.recibo-cabecera .institucion {
+    margin-bottom: 0.5rem;
+    text-align: left;
+}
+
+.recibo-hoja h1 {
+    margin: 0.5rem 0 1rem;
+    font-size: 2rem;
+    text-align: center;
+}
+
+.recibo-hoja .recibo-pie p {
+    margin: 0.35rem 0;
+}
+
+/* --- Impresión del recibo: solo la hoja, en negro sobre blanco -------------------- */
+@media print {
+    html,
+    body {
+        background: #fff !important;
+        color: #000;
+    }
+
+    .app {
+        display: block;
+    }
+
+    .lateral,
+    .barra {
+        display: none !important;
+    }
+
+    .principal,
+    .contenido {
+        display: block;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    .panel {
+        background: #fff;
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    .recibo-hoja {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        color: #000;
+    }
+
+    .recibo-hoja a {
+        color: #000;
+    }
+
+    .recibo-hoja .total-destacado {
+        border: 2px solid #000;
+        background: #fff;
+        box-shadow: none;
+        color: #000;
+    }
+
+    .recibo-hoja .sello-anulado {
+        border-color: var(--rojo);
+        color: var(--rojo);
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        break-inside: avoid;
+    }
+
+    .recibo-hoja td,
+    .recibo-hoja th {
+        color: #000;
+        border-bottom: 1px solid #000;
+    }
+}

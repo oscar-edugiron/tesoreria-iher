@@ -178,7 +178,8 @@ class ReceiptTest extends TestCase
 
         $this->actingAs($admin)->get(route('receipts.show', $receipt))->assertOk()
             ->assertDontSee('Editar')
-            ->assertDontSee('method="POST"', false);
+            ->assertDontSee('name="_method"', false)
+            ->assertDontSee('name="void_reason"', false);
         $css = file_get_contents(public_path('css/administracion.css'));
         $this->assertStringContainsString('@media print', $css);
         $this->assertStringContainsString('.no-imprimir', $css);
@@ -202,7 +203,7 @@ class ReceiptTest extends TestCase
             ->assertSee('Emitido')
             ->assertSee('Ver');
 
-        $this->assertSame(3, substr_count($response->getContent(), '>Ver</a>'));
+        $this->assertSame(3, substr_count($response->getContent(), 'aria-label="Ver"'));
         $this->actingAs($admin)->get(route('receipts.index'))->assertSee(route('receipts.show', Receipt::where('number', 3)->firstOrFail()), false);
     }
 
@@ -217,17 +218,17 @@ class ReceiptTest extends TestCase
         Receipt::factory()->create(['number' => 26, 'student_name' => 'Otra Persona', 'issued_at' => now()]);
 
         $first = $this->actingAs($admin)->get(route('receipts.index'))->assertOk();
-        $this->assertSame(20, substr_count($first->getContent(), '>Ver</a>'));
+        $this->assertSame(20, substr_count($first->getContent(), 'aria-label="Ver"'));
         $first->assertSee('Página 1 de 2')->assertSee('Siguiente')->assertDontSee('Anterior');
 
         $second = $this->actingAs($admin)->get(route('receipts.index', ['page' => 2]))->assertOk();
-        $this->assertSame(6, substr_count($second->getContent(), '>Ver</a>'));
+        $this->assertSame(6, substr_count($second->getContent(), 'aria-label="Ver"'));
         $second->assertSee('Anterior');
 
         $search = $this->actingAs($admin)->get(route('receipts.index', ['search' => 'Juan']))->assertOk()
             ->assertSee('Página 1 de 2')
             ->assertDontSee('Otra Persona');
-        $this->assertSame(20, substr_count($search->getContent(), '>Ver</a>'));
+        $this->assertSame(20, substr_count($search->getContent(), 'aria-label="Ver"'));
         $search->assertSee('search=Juan', false);
     }
 

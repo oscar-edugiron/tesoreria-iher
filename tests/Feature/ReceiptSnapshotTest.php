@@ -40,7 +40,9 @@ class ReceiptSnapshotTest extends TestCase
         $cashier->forceFill(['name' => 'Nombre Nuevo Cajera'])->save();
         $voider->forceFill(['name' => 'Nombre Nuevo Admin'])->save();
 
-        $this->actingAs($voider)->get(route('receipts.show', $receipt))->assertOk()
+        $viewer = User::factory()->create()->assignRole('Administrador');
+
+        $this->actingAs($viewer)->get(route('receipts.show', $receipt))->assertOk()
             ->assertSee('Carla Cobradora')
             ->assertSee('Ana Anuladora')
             ->assertDontSee('Nombre Nuevo Cajera')

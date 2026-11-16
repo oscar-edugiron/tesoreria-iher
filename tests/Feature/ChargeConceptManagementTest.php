@@ -107,7 +107,7 @@ class ChargeConceptManagementTest extends TestCase
         $this->assertSame(0, ChargeConcept::count());
         $this->actingAs($admin)->get('/charge-concepts')->assertOk()
             ->assertSee('Conceptos de cobro | Tesorería IHER')
-            ->assertSee('IHER · Choluteca')
+            ->assertSee('alt="IHER, Instituto Hondureño de Educación por Radio"', false)
             ->assertSee('No hay conceptos de cobro registrados.')
             ->assertSee(route('charge-concepts.create'), false)
             ->assertSee(route('dashboard'), false)

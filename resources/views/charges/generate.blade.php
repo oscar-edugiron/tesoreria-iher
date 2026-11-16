@@ -7,55 +7,110 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="contenedor">
-        <div class="tarjeta tarjeta-ancha">
-            <p class="institucion">IHER · Choluteca</p>
-            <h1>Generar cargos</h1>
-            <p><a href="{{ route('students.show', $student) }}">Volver a la ficha</a></p>
-            <dl class="ficha">
-                <dt>Estudiante</dt><dd>{{ $student->first_names }} {{ $student->last_names }}</dd>
-                <dt>Año académico</dt><dd>{{ $enrollment->academicYear->year }}</dd>
-                <dt>Grado</dt><dd>{{ $enrollment->grade->name }}</dd>
-                <dt>Carrera</dt><dd>{{ $enrollment->career?->name ?? 'Sin carrera' }}</dd>
-            </dl>
-            @if (count($messages) > 0)
-                <div class="error" role="alert">
-                    <p>No se pueden generar los cargos.</p>
-                    @foreach ($messages as $message)
-                        <p>{{ $message }}</p>
-                    @endforeach
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace activo" href="{{ route('students.index') }}" aria-current="page"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('students.show', $student) }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a la ficha</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-cuenta" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Generar cargos</h1>
+                        <p>Revise los cargos previstos para esta matrícula.</p>
+                    </div>
                 </div>
-            @endif
-            @if ($plan->isUpToDate())
-                <p class="aviso" role="status">Los cargos de esta matrícula ya estaban generados.</p>
-            @endif
-            @if (count($plan->items) > 0)
-                <div class="tabla-contenedor">
-                    <table>
-                        <thead><tr><th>Cargo</th><th>Monto</th><th>Estado</th></tr></thead>
-                        <tbody>
-                            @foreach ($plan->items as $item)
-                                <tr>
-                                    <td>{{ $item->description }}</td>
-                                    <td>{{ $item->formattedAmount() }}</td>
-                                    <td>{{ $item->exists ? 'Ya generado' : 'Se creará' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                @if ($plan->hasPending())
-                    <p><strong>Total a generar: {{ $plan->formattedPendingTotal() }}</strong></p>
+                <section class="panel" aria-label="Datos de la matrícula">
+                    <dl class="ficha ficha-doble">
+                        <div><dt>Estudiante</dt><dd>{{ $student->first_names }} {{ $student->last_names }}</dd></div>
+                        <div><dt>Año académico</dt><dd>{{ $enrollment->academicYear->year }}</dd></div>
+                        <div><dt>Grado</dt><dd>{{ $enrollment->grade->name }}</dd></div>
+                        <div><dt>Carrera</dt><dd>{{ $enrollment->career?->name ?? 'Sin carrera' }}</dd></div>
+                    </dl>
+                </section>
+                @if (count($messages) > 0)
+                    <div class="error" role="alert">
+                        <p>No se pueden generar los cargos.</p>
+                        @foreach ($messages as $message)
+                            <p>{{ $message }}</p>
+                        @endforeach
+                    </div>
                 @endif
-            @endif
-            @if ($plan->canGenerate())
-                <form method="POST" action="{{ route('enrollments.charges.generate', $enrollment) }}">
-                    @csrf
-                    <button type="submit">Generar cargos</button>
-                </form>
-            @endif
-            <p><a href="{{ route('students.show', $student) }}">Cancelar</a></p>
+                @if ($plan->isUpToDate())
+                    <p class="aviso" role="status">Los cargos de esta matrícula ya estaban generados.</p>
+                @endif
+                @if (count($plan->items) > 0)
+                    <section class="panel" aria-label="Cargos previstos">
+                        <div class="tabla-contenedor">
+                            <table>
+                                <thead><tr><th>Cargo</th><th class="monto">Monto</th><th>Estado</th></tr></thead>
+                                <tbody>
+                                    @foreach ($plan->items as $item)
+                                        <tr>
+                                            <td>{{ $item->description }}</td>
+                                            <td class="monto">{{ $item->formattedAmount() }}</td>
+                                            <td><span class="insignia {{ $item->exists ? 'insignia-gris' : 'insignia-amarilla' }}">{{ $item->exists ? 'Ya generado' : 'Se creará' }}</span></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @if ($plan->hasPending())
+                            <p class="total-destacado"><strong>Total a generar: {{ $plan->formattedPendingTotal() }}</strong></p>
+                        @endif
+                    </section>
+                @endif
+                <div class="acciones">
+                    @if ($plan->canGenerate())
+                        <form method="POST" action="{{ route('enrollments.charges.generate', $enrollment) }}">
+                            @csrf
+                            <button class="boton boton-principal" type="submit">Generar cargos</button>
+                        </form>
+                    @endif
+                    <a class="boton boton-secundario" href="{{ route('students.show', $student) }}">Cancelar</a>
+                </div>
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>

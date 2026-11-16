@@ -7,56 +7,111 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="pagina">
-        <p class="institucion">IHER · Choluteca</p>
-        <h1>Conceptos de cobro</h1>
-        @can('dashboard.view')
-            <p><a href="{{ route('dashboard') }}">Volver al panel</a></p>
-        @endcan
-        <p><a href="{{ route('charge-concepts.create') }}">Crear concepto de cobro</a></p>
-        <p><a href="{{ route('fees.index') }}">Tarifas</a></p>
-        @if (session('status'))
-            <p class="exito" role="status">{{ session('status') }}</p>
-        @endif
-        @if ($errors->any())
-            <div class="error" role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
-        @endif
-        <div class="tabla-contenedor">
-            <table>
-                <thead><tr><th>Nombre</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr></thead>
-                <tbody>
-                    @forelse ($chargeConcepts as $chargeConcept)
-                        <tr>
-                            <td>{{ $chargeConcept->name }}</td>
-                            <td>{{ $chargeConcept->kind->value }}</td>
-                            <td>{{ $chargeConcept->is_active ? 'Activo' : 'Inactivo' }}</td>
-                            <td>
-                                <a href="{{ route('charge-concepts.edit', $chargeConcept) }}">Editar</a>
-                                @if ($chargeConcept->is_active)
-                                    <form method="POST" action="{{ route('charge-concepts.deactivate', $chargeConcept) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit">Desactivar</button>
-                                    </form>
-                                @else
-                                    <form method="POST" action="{{ route('charge-concepts.activate', $chargeConcept) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit">Reactivar</button>
-                                    </form>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4">No hay conceptos de cobro registrados.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace activo" href="{{ route('charge-concepts.index') }}" aria-current="page"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                @can('dashboard.view')
+                    <a class="enlace-volver" href="{{ route('dashboard') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver al panel</a>
+                @endcan
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-conceptos" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Conceptos de cobro</h1>
+                        <p>Rubros que se cobran a los estudiantes.</p>
+                    </div>
+                </div>
+                @if (session('status'))
+                    <p class="exito" role="status">{{ session('status') }}</p>
+                @endif
+                @if ($errors->any())
+                    <div class="error" role="alert">
+                        @foreach ($errors->all() as $error)
+                            <p>{{ $error }}</p>
+                        @endforeach
+                    </div>
+                @endif
+                <section class="panel" aria-label="Listado de conceptos de cobro">
+                    <div class="herramientas">
+                        <a class="boton boton-secundario" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                        <a class="boton boton-principal" href="{{ route('charge-concepts.create') }}"><span class="icono icono-mas" aria-hidden="true"></span>Crear concepto de cobro</a>
+                    </div>
+                    <div class="tabla-contenedor">
+                        <table>
+                            <thead><tr><th>Nombre</th><th>Tipo</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <tbody>
+                                @forelse ($chargeConcepts as $chargeConcept)
+                                    <tr>
+                                        <td>{{ $chargeConcept->name }}</td>
+                                        <td>{{ $chargeConcept->kind->value }}</td>
+                                        <td><span class="insignia {{ $chargeConcept->is_active ? 'insignia-verde' : 'insignia-gris' }}">{{ $chargeConcept->is_active ? 'Activo' : 'Inactivo' }}</span></td>
+                                        <td class="celda-acciones acciones-en-linea">
+                                            <a class="boton boton-icono" href="{{ route('charge-concepts.edit', $chargeConcept) }}" title="Editar" aria-label="Editar"><span class="icono icono-editar" aria-hidden="true"></span><span class="solo-lectores">Editar</span></a>
+                                            @if ($chargeConcept->is_active)
+                                                <form method="POST" action="{{ route('charge-concepts.deactivate', $chargeConcept) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button class="boton boton-secundario" type="submit">Desactivar</button>
+                                                </form>
+                                            @else
+                                                <form method="POST" action="{{ route('charge-concepts.activate', $chargeConcept) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button class="boton boton-secundario" type="submit">Reactivar</button>
+                                                </form>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="4">No hay conceptos de cobro registrados.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>

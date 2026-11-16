@@ -7,29 +7,82 @@
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
-    <main class="contenedor">
-        <div class="tarjeta">
-            <p class="institucion">IHER · Choluteca</p>
-            <h1>Editar tarifa</h1>
-            <p><a href="{{ route('fees.index') }}">Volver a tarifas</a></p>
-            @if ($errors->any())
-                <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
-            @endif
-            <dl class="ficha">
-                <dt>Año académico</dt><dd>{{ $fee->academicYear->year }}</dd>
-                <dt>Grado</dt><dd>{{ $fee->grade->name }}</dd>
-                <dt>Carrera</dt><dd>{{ $fee->career?->name ?? 'Sin carrera' }}</dd>
-                <dt>Concepto de cobro</dt><dd>{{ $fee->chargeConcept->name }}</dd>
-            </dl>
-            <p>Solo se puede corregir el monto.</p>
-            <form method="POST" action="{{ route('fees.update', $fee) }}">
-                @csrf
-                @method('PUT')
-                <div class="campo"><label for="amount">Monto en lempiras (máximo 2 decimales)</label><input id="amount" name="amount" type="text" inputmode="decimal" value="{{ old('amount', $fee->amount) }}" required></div>
-                <button type="submit">Guardar cambios</button>
-            </form>
-            <p><a href="{{ route('fees.index') }}">Cancelar</a></p>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace activo" href="{{ route('fees.index') }}" aria-current="page"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('fees.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a tarifas</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-tarifas" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Editar tarifa</h1>
+                        <p>Corrija el monto de la tarifa.</p>
+                    </div>
+                </div>
+                <section class="panel panel-formulario" aria-label="Datos de la tarifa">
+                    @if ($errors->any())
+                        <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                    @endif
+                    <dl class="ficha">
+                        <dt>Año académico</dt><dd>{{ $fee->academicYear->year }}</dd>
+                        <dt>Grado</dt><dd>{{ $fee->grade->name }}</dd>
+                        <dt>Carrera</dt><dd>{{ $fee->career?->name ?? 'Sin carrera' }}</dd>
+                        <dt>Concepto de cobro</dt><dd>{{ $fee->chargeConcept->name }}</dd>
+                    </dl>
+                    <p class="aviso">Solo se puede corregir el monto.</p>
+                    <form method="POST" action="{{ route('fees.update', $fee) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="campo"><label for="amount">Monto en lempiras (máximo 2 decimales)</label><input id="amount" name="amount" type="text" inputmode="decimal" value="{{ old('amount', $fee->amount) }}" required></div>
+                        <div class="acciones">
+                            <button class="boton boton-principal" type="submit">Guardar cambios</button>
+                            <a class="boton boton-secundario" href="{{ route('fees.index') }}">Cancelar</a>
+                        </div>
+                    </form>
+                </section>
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>
