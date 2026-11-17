@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1024" viewBox="0 0 1440 1024">
+<title>01-inicio-sesion.svg</title>
+<defs>
+<radialGradient id="brillo" cx="50%" cy="50%" r="50%">
+<stop offset="0" stop-color="#fdb913" stop-opacity="0.3"/>
+<stop offset="0.7" stop-color="#fdb913" stop-opacity="0"/>
+<stop offset="1" stop-color="#fdb913" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="gradBoton" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fecb4b"/>
+<stop offset="1" stop-color="#fdb913"/>
+</linearGradient>
+<filter id="sombra" x="-10%" y="-10%" width="120%" height="130%">
+<feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#1f295a" flood-opacity="0.08"/>
+</filter>
+</defs>
+<g id="fondo">
+<rect x="0.0" y="0.0" width="1440.0" height="1024.0" fill="#f1f2f8"/>
+<ellipse cx="0" cy="0" rx="672" ry="480" fill="url(#brillo)"/>
+<ellipse cx="1440" cy="1024" rx="736" ry="512" fill="url(#brillo)"/>
+</g>
+<g id="tarjeta-inicio-de-sesion">
+<rect x="480.0" y="200.0" width="480.0" height="624.0" rx="28" fill="#ffffff" fill-opacity="0.72" stroke="#ffffff" stroke-width="1" stroke-opacity="0.9" filter="url(#sombra)"/>
+<g id="logo-iher" transform="translate(600.0 240.0) scale(1.5)">
+<circle cx="80" cy="20" r="8" fill="#fdb913"/>
+<line x1="91.5" y1="20.0" x2="96.0" y2="20.0" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="89.3" y1="26.8" x2="92.9" y2="29.4" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="83.6" y1="30.9" x2="84.9" y2="35.2" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="76.4" y1="30.9" x2="75.1" y2="35.2" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="70.7" y1="26.8" x2="67.1" y2="29.4" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="68.5" y1="20.0" x2="64.0" y2="20.0" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="70.7" y1="13.2" x2="67.1" y2="10.6" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="76.4" y1="9.1" x2="75.1" y2="4.8" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="83.6" y1="9.1" x2="84.9" y2="4.8" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="89.3" y1="13.2" x2="92.9" y2="10.6" stroke="#fdb913" stroke-width="2.4" stroke-linecap="round"/>
+<text x="80" y="66" font-family="Segoe UI, Arial, sans-serif" font-size="40" font-weight="800" fill="#111111" text-anchor="middle" letter-spacing="1">IHER</text>
+<text x="80" y="82" font-family="Segoe UI, Arial, sans-serif" font-size="8.6" font-weight="bold" fill="#111111" text-anchor="middle" letter-spacing="0.6">INSTITUTO HONDUREÑO</text>
+<text x="80" y="93" font-family="Segoe UI, Arial, sans-serif" font-size="8.6" font-weight="bold" fill="#111111" text-anchor="middle" letter-spacing="0.6">DE EDUCACIÓN POR RADIO</text>
+</g>
+<rect x="520.0" y="424.0" width="4.8" height="24.0" fill="#fdb913"/>
+<text x="534.4" y="441.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#111111" letter-spacing="0.48">IHER · Choluteca</text>
+<text x="520.0" y="493.0" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="bold" fill="#1b1f2e">Iniciar sesión</text>
+<text x="520.0" y="529.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#565c70">Ingrese sus credenciales para acceder al</text>
+<text x="520.0" y="553.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#565c70">sistema de tesorería.</text>
+<rect x="520.0" y="580.0" width="400.0" height="50.0" rx="14.4" fill="#ffffff" fill-opacity="0.9" stroke="#8d93a8" stroke-width="1"/>
+<g transform="translate(536.0 595.0) scale(0.8333)" fill="none" stroke="#565c70" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x='3' y='5' width='18' height='14' rx='3'/><path d='M4 7l8 6 8-6'/></g>
+<text x="568.0" y="610.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#6b7186">Correo electrónico</text>
+<rect x="520.0" y="646.0" width="400.0" height="50.0" rx="14.4" fill="#ffffff" fill-opacity="0.9" stroke="#8d93a8" stroke-width="1"/>
+<g transform="translate(536.0 661.0) scale(0.8333)" fill="none" stroke="#565c70" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x='5' y='11' width='14' height='10' rx='2.5'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/></g>
+<text x="568.0" y="676.6" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#6b7186">Contraseña</text>
+<rect x="520.0" y="724.0" width="400.0" height="55.0" rx="14.4" fill="url(#gradBoton)" stroke="#e6a200" stroke-width="1"/>
+<text x="720.0" y="757.7" font-family="Segoe UI, Arial, sans-serif" font-size="17.6" font-weight="bold" fill="#111111" text-anchor="middle">Iniciar sesión</text>
+</g>
+</svg>

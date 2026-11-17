@@ -1,0 +1,87 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="contexto-tesoreria-iher" name="Diagrama de contexto (DFD nivel 0)">
+    <mxGraphModel dx="1480" dy="1180" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Título -->
+        <mxCell id="titulo" value="&lt;b&gt;Diagrama de contexto — Sistema de Tesorería IHER&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 13px;&quot; color=&quot;#565c70&quot;&gt;Diagrama de flujo de datos, nivel 0 · IHER sede Choluteca&lt;/font&gt;" style="text;html=1;align=center;verticalAlign=middle;fontSize=20;fontFamily=Segoe UI;fontColor=#1b1f2e;" vertex="1" parent="1">
+          <mxGeometry x="400" y="20" width="700" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Proceso central -->
+        <mxCell id="sistema" value="&lt;b&gt;0&lt;/b&gt;&lt;hr&gt;&lt;b&gt;Sistema de&lt;br&gt;Tesorería IHER&lt;/b&gt;" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#fdb913;strokeColor=#111111;strokeWidth=2;fontFamily=Segoe UI;fontSize=18;fontColor=#111111;" vertex="1" parent="1">
+          <mxGeometry x="620" y="460" width="260" height="260" as="geometry" />
+        </mxCell>
+
+        <!-- Entidades externas -->
+        <mxCell id="cajero" value="&lt;b&gt;Cajero&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff4d1;strokeColor=#111111;strokeWidth=2;fontFamily=Segoe UI;fontSize=16;fontColor=#111111;" vertex="1" parent="1">
+          <mxGeometry x="640" y="110" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="estudiante" value="&lt;b&gt;Estudiante o&lt;br&gt;encargado&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff4d1;strokeColor=#111111;strokeWidth=2;fontFamily=Segoe UI;fontSize=16;fontColor=#111111;" vertex="1" parent="1">
+          <mxGeometry x="40" y="550" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="directora" value="&lt;b&gt;Directora&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff4d1;strokeColor=#111111;strokeWidth=2;fontFamily=Segoe UI;fontSize=16;fontColor=#111111;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="550" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="administrador" value="&lt;b&gt;Administrador&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff4d1;strokeColor=#111111;strokeWidth=2;fontFamily=Segoe UI;fontSize=16;fontColor=#111111;" vertex="1" parent="1">
+          <mxGeometry x="640" y="990" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Cajero -->
+        <mxCell id="f-cajero-entra" value="Datos del estudiante&lt;br&gt;Datos de matrícula&lt;br&gt;Búsqueda de estudiante&lt;br&gt;Cobro a registrar" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;align=right;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.4;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="cajero" target="sistema">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-80" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-cajero-sale" value="Recibo emitido&lt;br&gt;Estado de cuenta&lt;br&gt;Cargos generados" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;align=left;exitX=0.6;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="sistema" target="cajero">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="70" as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Estudiante -->
+        <mxCell id="f-estudiante-entra" value="Datos personales y DNI&lt;br&gt;Pago en efectivo&lt;br&gt;Cargos que desea pagar" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.42;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="estudiante" target="sistema">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-estudiante-sale" value="Recibo de pago&lt;br&gt;Estado de cuenta" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;exitX=0;exitY=0.58;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="sistema" target="estudiante">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="30" as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Directora -->
+        <mxCell id="f-directora-entra" value="Consultas de ingresos&lt;br&gt;Año a consultar" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;exitX=0;exitY=0.3;exitDx=0;exitDy=0;entryX=1;entryY=0.42;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="directora" target="sistema">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-30" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-directora-sale" value="Panel de tesorería&lt;br&gt;Ingresos por mes&lt;br&gt;Saldos pendientes" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;exitX=1;exitY=0.58;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="sistema" target="directora">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Administrador -->
+        <mxCell id="f-admin-entra" value="Usuarios y roles&lt;br&gt;Catálogos académicos&lt;br&gt;Conceptos y tarifas&lt;br&gt;Anulación de recibos y cargos" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;align=right;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.4;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="administrador" target="sistema">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-95" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-admin-sale" value="Listados y confirmaciones&lt;br&gt;Historial de anulaciones&lt;br&gt;Recibos y estados de cuenta" style="endArrow=classic;html=1;strokeColor=#111111;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;labelBackgroundColor=#ffffff;align=left;exitX=0.6;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="sistema" target="administrador">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="90" as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Leyenda -->
+        <mxCell id="leyenda" value="&lt;b&gt;Simbología&lt;/b&gt;&lt;br&gt;◯ Proceso: el sistema completo&lt;br&gt;▭ Entidad externa: persona que intercambia datos con el sistema&lt;br&gt;→ Flujo de datos&lt;br&gt;&lt;br&gt;&lt;font color=&quot;#565c70&quot;&gt;Hoy solo el Administrador tiene permisos en el sistema;&lt;br&gt;los permisos de Cajero y Directora están por definir.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;arcSize=6;fillColor=#ffffff;strokeColor=#e1e3ec;fontFamily=Segoe UI;fontSize=12;fontColor=#1b1f2e;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="930" width="420" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
