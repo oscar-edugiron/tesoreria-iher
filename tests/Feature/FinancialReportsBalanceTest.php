@@ -244,7 +244,7 @@ class FinancialReportsBalanceTest extends TestCase
             ->assertSee('0601-1990-01234')
             ->assertSee('Sección Única')
             ->assertSee('Bachillerato en Computación')
-            ->assertSee(route('students.account', $scenario['student']), false)
+            ->assertSee('<a class="boton boton-secundario boton-pequeno" href="'.route('students.account', $scenario['student']).'">', false)
             ->assertSee('Total general (3 estudiantes)');
     }
 

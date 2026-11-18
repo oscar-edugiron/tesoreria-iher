@@ -146,10 +146,12 @@
                                         <tbody>
                                             <tr class="fila-tipo">
                                                 <th colspan="5">
-                                                    {{ $student['name'] }} · DNI {{ $student['dni'] ?? 'sin DNI' }} · Año {{ $student['year'] }} · {{ $student['grade'] }}@if ($student['section']) · Sección {{ $student['section'] }}@endif @if ($student['career']) · {{ $student['career'] }}@endif
-                                                    @can('charges.view')
-                                                        · <a href="{{ route('students.account', $student['id']) }}">Estado de cuenta</a>
-                                                    @endcan
+                                                    <span class="reporte-estudiante">
+                                                        <span>{{ $student['name'] }} · DNI {{ $student['dni'] ?? 'sin DNI' }} · Año {{ $student['year'] }} · {{ $student['grade'] }}@if ($student['section']) · Sección {{ $student['section'] }}@endif @if ($student['career']) · {{ $student['career'] }}@endif</span>
+                                                        @can('charges.view')
+                                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('students.account', $student['id']) }}"><span class="icono icono-cuenta" aria-hidden="true"></span>Estado de cuenta</a>
+                                                        @endcan
+                                                    </span>
                                                 </th>
                                             </tr>
                                             @foreach ($student['charges'] as $charge)
@@ -187,10 +189,12 @@
                                         <tbody>
                                             <tr class="fila-tipo">
                                                 <th colspan="5">
-                                                    {{ $student['name'] }}
-                                                    @can('charges.view')
-                                                        · <a href="{{ route('students.account', $student['id']) }}">Estado de cuenta</a>
-                                                    @endcan
+                                                    <span class="reporte-estudiante">
+                                                        <span>{{ $student['name'] }}</span>
+                                                        @can('charges.view')
+                                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('students.account', $student['id']) }}"><span class="icono icono-cuenta" aria-hidden="true"></span>Estado de cuenta</a>
+                                                        @endcan
+                                                    </span>
                                                 </th>
                                             </tr>
                                             @foreach ($student['charges'] as $charge)

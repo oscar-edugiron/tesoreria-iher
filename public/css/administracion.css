@@ -1977,3 +1977,16 @@ td.celda-acciones .boton-pequeno {
     color: #777;
     text-align: center;
 }
+
+/* Encabezado de estudiante en el reporte de saldos: datos a la izquierda y botón a la derecha. */
+.reporte-estudiante {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.reporte-estudiante .boton {
+    font-weight: bold;
+}
