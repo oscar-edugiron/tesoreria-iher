@@ -65,7 +65,7 @@
                         <p>Consulte e imprima los ingresos de la tesorería.</p>
                     </div>
                 </div>
-                @if ($canIncome || $canReceipts)
+                @if ($canView || $canIncome || $canReceipts)
                     <div class="accesos">
                         @if ($canIncome)
                             <a class="acceso" href="{{ route('reports.daily') }}">
@@ -82,6 +82,18 @@
                                 <span class="acceso-icono"><span class="icono icono-conceptos" aria-hidden="true"></span></span>
                                 <span class="acceso-nombre">Ingresos por concepto</span>
                                 <span class="acceso-descripcion">Matrícula, mensualidades, libros y otros cobros.</span>
+                            </a>
+                        @endif
+                        @if ($canView)
+                            <a class="acceso" href="{{ route('reports.pending') }}">
+                                <span class="acceso-icono"><span class="icono icono-estudiantes" aria-hidden="true"></span></span>
+                                <span class="acceso-nombre">Estudiantes con saldo pendiente</span>
+                                <span class="acceso-descripcion">Cargos con saldo por año académico, grado y sección.</span>
+                            </a>
+                            <a class="acceso" href="{{ route('reports.grade') }}">
+                                <span class="acceso-icono"><span class="icono icono-academico" aria-hidden="true"></span></span>
+                                <span class="acceso-nombre">General por grado y sección</span>
+                                <span class="acceso-descripcion">Matrícula, mensualidades y libros pagados por estudiante.</span>
                             </a>
                         @endif
                         @if ($canReceipts)

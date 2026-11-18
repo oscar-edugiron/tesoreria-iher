@@ -80,8 +80,38 @@
                                 <span class="icono icono-buscar" aria-hidden="true"></span>
                                 <input id="search" type="search" name="search" value="{{ $search }}" maxlength="100" placeholder="Buscar por número, DNI o nombre...">
                             </div>
+                            <div class="filtro">
+                                <label for="from">Fecha inicial</label>
+                                <input id="from" type="date" name="from" value="{{ $filters['from'] }}">
+                            </div>
+                            <div class="filtro">
+                                <label for="to">Fecha final</label>
+                                <input id="to" type="date" name="to" value="{{ $filters['to'] }}">
+                            </div>
+                            <div class="filtro">
+                                <label for="status">Estado</label>
+                                <select id="status" name="status">
+                                    <option value="">Todos</option>
+                                    <option value="Emitido" @selected($filters['status'] === 'Emitido')>Emitido</option>
+                                    <option value="Anulado" @selected($filters['status'] === 'Anulado')>Anulado</option>
+                                </select>
+                            </div>
+                            @if ($canFilterCashier)
+                                <div class="filtro">
+                                    <label for="cashier">Cajero</label>
+                                    <select id="cashier" name="cashier">
+                                        <option value="">Todos</option>
+                                        @foreach ($cashiers as $cashier)
+                                            <option value="{{ $cashier['id'] }}" @selected($filters['cashier'] === $cashier['id'])>{{ $cashier['name'] }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endif
                             <button class="boton boton-secundario" type="submit"><span class="icono icono-filtro" aria-hidden="true"></span>Buscar</button>
                         </form>
+                        @if ($canExport)
+                            <a class="boton boton-secundario" href="{{ route('receipts.report', request()->except('page')) }}"><span class="icono icono-imprimir" aria-hidden="true"></span>Imprimir / Guardar PDF</a>
+                        @endif
                     </div>
                     <div class="tabla-contenedor">
                         <table>
@@ -94,7 +124,12 @@
                                         <td>{{ $receipt->student_name }}</td>
                                         <td class="monto">{{ $receipt->formatted_total }}</td>
                                         <td>{{ $receipt->payment_method->value }}</td>
-                                        <td><span class="insignia {{ $receipt->isVoided() ? 'insignia-roja' : 'insignia-verde' }}">{{ $receipt->status->value }}</span></td>
+                                        <td>
+                                            <span class="insignia {{ $receipt->isVoided() ? 'insignia-roja' : 'insignia-verde' }}">{{ $receipt->status->value }}</span>
+                                            @if ($receipt->isVoided())
+                                                <span class="celda-detalle">Anulado por {{ $receipt->voided_by_name }} el {{ $receipt->voided_at?->format('d/m/Y H:i') }}. Motivo: {{ $receipt->void_reason }}</span>
+                                            @endif
+                                        </td>
                                         <td class="celda-acciones">
                                             <a class="boton boton-icono" href="{{ route('receipts.show', $receipt) }}" title="Ver" aria-label="Ver"><span class="icono icono-ver" aria-hidden="true"></span><span class="solo-lectores">Ver</span></a>
                                         </td>
@@ -103,6 +138,16 @@
                                     <tr><td colspan="7">No se encontraron recibos.</td></tr>
                                 @endforelse
                             </tbody>
+                        </table>
+                    </div>
+                    <div class="tabla-contenedor">
+                        <table class="tabla-reporte" aria-label="Totales del listado">
+                            <thead><tr><th>Totales de todos los recibos filtrados</th><th class="monto">Cantidad</th><th class="monto">Total</th></tr></thead>
+                            <tbody>
+                                <tr><td>Emitidos</td><td class="monto">{{ $totals['issuedCount'] }}</td><td class="monto">{{ \App\Support\Money::format($totals['issuedTotal']) }}</td></tr>
+                                <tr><td>Anulados</td><td class="monto">{{ $totals['voidedCount'] }}</td><td class="monto">{{ \App\Support\Money::format($totals['voidedTotal']) }}</td></tr>
+                            </tbody>
+                            <tfoot><tr><th colspan="2">Ingreso neto (total emitido)</th><td class="monto">{{ \App\Support\Money::format($totals['net']) }}</td></tr></tfoot>
                         </table>
                     </div>
                     <div class="paginacion">

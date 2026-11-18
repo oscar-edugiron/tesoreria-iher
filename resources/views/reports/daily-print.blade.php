@@ -59,7 +59,7 @@
                 </tbody>
             </table>
         @endif
-        <h2 class="reporte-subtitulo">Recibos anulados</h2>
+        <h2 class="reporte-subtitulo">Recibos emitidos este día que fueron anulados</h2>
         <p>Emitidos en esta fecha y anulados después. No suman en el total.</p>
         @if ($report['voided'] === [])
             <p>No hay recibos anulados de esta fecha.</p>
@@ -74,6 +74,27 @@
                             <td class="monto">{{ \App\Support\Money::format($receipt['total']) }}</td>
                             <td>{{ $receipt['voidedBy'] }}</td>
                             <td>{{ $receipt['voidedAt'] }}</td>
+                            <td>{{ $receipt['reason'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+        <h2 class="reporte-subtitulo">Recibos de días anteriores anulados en esta fecha</h2>
+        <p>Emitidos antes de esta fecha y anulados en ella. No suman en el total ni restan de los días anteriores.</p>
+        @if ($report['voidedEarlier'] === [])
+            <p>No hay recibos de días anteriores anulados en esta fecha.</p>
+        @else
+            <table class="tabla-reporte">
+                <thead><tr><th>Recibo</th><th>Fecha de emisión</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Motivo</th></tr></thead>
+                <tbody>
+                    @foreach ($report['voidedEarlier'] as $receipt)
+                        <tr>
+                            <td>{{ $receipt['number'] }}</td>
+                            <td>{{ $receipt['issuedAt'] }}</td>
+                            <td>{{ $receipt['student'] }}</td>
+                            <td class="monto">{{ \App\Support\Money::format($receipt['total']) }}</td>
+                            <td>{{ $receipt['voidedBy'] }}</td>
                             <td>{{ $receipt['reason'] }}</td>
                         </tr>
                     @endforeach

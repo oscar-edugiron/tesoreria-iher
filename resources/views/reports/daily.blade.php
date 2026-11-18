@@ -158,7 +158,7 @@
                     @endif
                 </section>
                 <section class="panel" aria-labelledby="titulo-anulados">
-                    <h2 id="titulo-anulados">Recibos anulados</h2>
+                    <h2 id="titulo-anulados">Recibos emitidos este día que fueron anulados</h2>
                     <p>Emitidos en esta fecha y anulados después. No suman en el total.</p>
                     @if ($report['voided'] === [])
                         <p class="grafico-vacio">No hay recibos anulados de esta fecha.</p>
@@ -174,6 +174,31 @@
                                             <td class="monto">{{ \App\Support\Money::format($receipt['total']) }}</td>
                                             <td>{{ $receipt['voidedBy'] }}</td>
                                             <td>{{ $receipt['voidedAt'] }}</td>
+                                            <td>{{ $receipt['reason'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </section>
+                <section class="panel" aria-labelledby="titulo-anulados-anteriores">
+                    <h2 id="titulo-anulados-anteriores">Recibos de días anteriores anulados en esta fecha</h2>
+                    <p>Emitidos antes de esta fecha y anulados en ella. No suman en el total ni restan de los días anteriores.</p>
+                    @if ($report['voidedEarlier'] === [])
+                        <p class="grafico-vacio">No hay recibos de días anteriores anulados en esta fecha.</p>
+                    @else
+                        <div class="tabla-contenedor">
+                            <table class="tabla-reporte">
+                                <thead><tr><th>Recibo</th><th>Fecha de emisión</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Motivo</th></tr></thead>
+                                <tbody>
+                                    @foreach ($report['voidedEarlier'] as $receipt)
+                                        <tr>
+                                            <td><a href="{{ route('receipts.show', $receipt['id']) }}">{{ $receipt['number'] }}</a></td>
+                                            <td>{{ $receipt['issuedAt'] }}</td>
+                                            <td>{{ $receipt['student'] }}</td>
+                                            <td class="monto">{{ \App\Support\Money::format($receipt['total']) }}</td>
+                                            <td>{{ $receipt['voidedBy'] }}</td>
                                             <td>{{ $receipt['reason'] }}</td>
                                         </tr>
                                     @endforeach

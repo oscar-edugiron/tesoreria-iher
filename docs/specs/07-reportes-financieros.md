@@ -38,6 +38,8 @@ Quedan fuera:
 
 Los cuatro permisos nuevos se agregan al seeder y solo el Administrador los recibe. La anulación de recibos y cargos sigue siendo exclusiva del Administrador.
 
+Excepción: la ruta `reports.index` no lleva `can:` porque admite tres permisos distintos; el controlador autoriza con `canAny` (`reports.view`, `reports.income` o `receipts.view`).
+
 ## Reportes
 
 ### 1. Ingresos diarios
@@ -45,6 +47,7 @@ Los cuatro permisos nuevos se agregan al seeder y solo el Administrador los reci
 - **Filtros:** fecha (por defecto hoy; no puede ser futura) y cajero (si tiene `reports.filter-cashier`).
 - **Muestra:** fecha, total cobrado, cantidad de recibos válidos, tabla de recibos emitidos (número, hora, estudiante, conceptos pagados, forma de pago, cajero, total), subtotal por cajero y por forma de pago, y aparte la lista de recibos anulados de ese día (con motivo y quién anuló), que no suma.
 - Un recibo emitido un día y anulado después deja de sumar en su día de emisión.
+- Decisión: además de la lista de recibos emitidos ese día que fueron anulados, hay una segunda lista, «Recibos de días anteriores anulados en esta fecha» (emitidos antes del día y anulados en él, con fecha de emisión, anulado por y motivo); tampoco suma y respeta el filtro de cajero (por quien recibió el cobro).
 
 ### 2. Ingresos por período
 
@@ -80,7 +83,8 @@ Los cuatro permisos nuevos se agregan al seeder y solo el Administrador los reci
   - Por cargo: estudiante, año, grado, sección, concepto o descripción, monto original, abonado y saldo.
   - Subtotal por estudiante, con enlace a su estado de cuenta.
   - Total general.
-- Los «otros cobros» sin matrícula del estudiante aparecen en una sección final, «Sin matrícula asociada», cuando el estudiante está en el resultado.
+- Los «otros cobros» sin matrícula del estudiante aparecen en una sección final, «Sin matrícula asociada», para los estudiantes de la página mostrada.
+- Decisión: en pantalla se pagina por estudiante (30 por página, `?page=`); las tarjetas y el total general se calculan sobre todos los estudiantes que cumplen los filtros. La versión imprimible incluye hasta 500 estudiantes y, si hay más, avisa que se debe filtrar por grado para imprimir el resto; sus totales son siempre los de todos. Cada estudiante muestra su año académico.
 
 ### 6. Recibos emitidos y anulados
 
@@ -106,6 +110,8 @@ La versión imprimible lleva:
 - fecha y hora de generación y nombre del usuario que lo generó.
 
 El reporte 4 se imprime en horizontal y repite los encabezados de la tabla en cada página.
+
+En la versión imprimible del reporte 4 las celdas son compactas: solo el monto pagado (sin «L») y una letra de estado con color (P = Pagado, A = Parcial, gris 0.00 = pendiente sin abono, — = sin cargo), con una leyenda sobre la tabla; el DNI va bajo el nombre y no hay columna N.º.
 
 ## Interfaz
 

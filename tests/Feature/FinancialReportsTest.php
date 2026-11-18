@@ -129,8 +129,58 @@ class FinancialReportsTest extends TestCase
         $this->assertSame('500.00', $this->reports()->conceptIncome($this->day('2027-03-01'), $this->day('2027-03-31'))['total']);
 
         $this->actingAs($this->administrator())->get(route('reports.daily'))->assertOk()
-            ->assertSee('Recibos anulados')
+            ->assertSee('Recibos emitidos este día que fueron anulados')
+            ->assertSee('Recibos de días anteriores anulados en esta fecha')
             ->assertSee($voided->void_reason);
+    }
+
+    public function test_receipts_from_earlier_days_voided_on_the_date_are_listed_apart_and_never_add_up(): void
+    {
+        $scenario = $this->billingScenario();
+        $charges = $this->charges($scenario);
+        $this->receipt([[$charges['enrollment'], '500.00']]);
+        $yesterday = $this->receipt([[$charges['february'], '800.00']], issuedAt: '2027-03-14 16:45:00', voided: true);
+        $tomorrowVoid = $this->receipt([[$charges['february'], '100.00']], issuedAt: '2027-03-13 09:00:00', voided: true);
+        $tomorrowVoid->forceFill(['voided_at' => '2027-03-16 08:00:00'])->saveQuietly();
+
+        $daily = $this->reports()->dailyIncome($this->day());
+
+        $this->assertSame('500.00', $daily['total']);
+        $this->assertSame(1, $daily['count']);
+        $this->assertSame([], $daily['voided']);
+        $this->assertCount(1, $daily['voidedEarlier']);
+        $this->assertSame($yesterday->formatted_number, $daily['voidedEarlier'][0]['number']);
+        $this->assertSame('14/03/2027 16:45', $daily['voidedEarlier'][0]['issuedAt']);
+        $this->assertSame('800.00', $daily['voidedEarlier'][0]['total']);
+        $this->assertSame($yesterday->voided_by_name, $daily['voidedEarlier'][0]['voidedBy']);
+        $this->assertSame($yesterday->void_reason, $daily['voidedEarlier'][0]['reason']);
+        $this->assertSame('0.00', $this->reports()->dailyIncome($this->day('2027-03-14'))['total']);
+        $this->assertSame([], $this->reports()->dailyIncome($this->day('2027-03-14'))['voidedEarlier']);
+
+        $admin = $this->administrator();
+        $this->actingAs($admin)->get(route('reports.daily'))->assertOk()
+            ->assertSee('Recibos de días anteriores anulados en esta fecha')
+            ->assertSee($yesterday->formatted_number)
+            ->assertSee('14/03/2027 16:45')
+            ->assertSee($yesterday->void_reason);
+        $this->actingAs($admin)->get(route('reports.daily.print'))->assertOk()
+            ->assertSee('Recibos de días anteriores anulados en esta fecha')
+            ->assertSee($yesterday->formatted_number)
+            ->assertSee($yesterday->void_reason);
+    }
+
+    public function test_the_cashier_filter_applies_to_the_earlier_days_voided_list(): void
+    {
+        $scenario = $this->billingScenario();
+        $charges = $this->charges($scenario);
+        $mine = User::factory()->create();
+        $other = User::factory()->create();
+        $this->receipt([[$charges['enrollment'], '500.00']], issuedAt: '2027-03-14 10:00:00', voided: true, cashier: $mine);
+        $this->receipt([[$charges['february'], '800.00']], issuedAt: '2027-03-14 11:00:00', voided: true, cashier: $other);
+
+        $this->assertCount(2, $this->reports()->dailyIncome($this->day())['voidedEarlier']);
+        $this->assertCount(1, $this->reports()->dailyIncome($this->day(), $mine->id)['voidedEarlier']);
+        $this->assertSame('500.00', $this->reports()->dailyIncome($this->day(), $mine->id)['voidedEarlier'][0]['total']);
     }
 
     public function test_a_partial_payment_counts_only_what_was_paid(): void
@@ -359,11 +409,12 @@ class FinancialReportsTest extends TestCase
     public function test_income_reports_require_the_income_permission(string $routeName): void
     {
         $scenario = $this->billingScenario();
-        $this->receipt([[$this->charges($scenario)['enrollment'], '123.45']]);
+        $reader = $this->userWith(['reports.income']);
+        $this->receipt([[$this->charges($scenario)['enrollment'], '123.45']], cashier: $reader);
 
         $this->get(route($routeName))->assertRedirect('/login');
-        $this->actingAs($this->userWith(['reports.view', 'reports.export', 'receipts.view']))->get(route($routeName))->assertForbidden()->assertDontSee('123.45');
-        $this->actingAs($this->userWith(['reports.income']))->get(route($routeName))->assertOk();
+        $this->actingAs($this->userWith(['reports.view', 'reports.export', 'receipts.view']))->get(route($routeName))->assertForbidden();
+        $this->actingAs($reader)->get(route($routeName))->assertOk()->assertSee('123.45');
     }
 
     #[DataProvider('incomeRoutes')]

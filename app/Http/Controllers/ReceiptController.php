@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ReceiptStatus;
+use App\Http\Requests\ReceiptListRequest;
 use App\Http\Requests\VoidReceiptRequest;
 use App\Models\Receipt;
+use App\Models\User;
+use App\Services\FinancialReports;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,26 +18,55 @@ class ReceiptController extends Controller
 {
     private const ALREADY_VOIDED_MESSAGE = 'El recibo ya está anulado.';
 
-    public function index(Request $request): View
+    /**
+     * Máximo de recibos de la versión imprimible.
+     */
+    public const PRINT_LIMIT = 2000;
+
+    public function index(ReceiptListRequest $request, FinancialReports $reports): View
     {
-        $data = $request->validate(
-            ['search' => ['nullable', 'string', 'max:100']],
-            [
-                'search.string' => 'La búsqueda debe ser texto.',
-                'search.max' => 'La búsqueda no puede superar los 100 caracteres.',
-            ],
-        );
-
-        $search = trim(preg_replace('/\s+/u', ' ', $data['search'] ?? '') ?? '');
-
-        $receipts = Receipt::query()
-            ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
+        $receipts = $this->filtered($request)
             ->orderByDesc('issued_at')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('receipts.index', ['receipts' => $receipts, 'search' => $search]);
+        return view('receipts.index', [
+            'receipts' => $receipts,
+            'search' => $request->searchTerm(),
+            'filters' => $this->filterValues($request),
+            'totals' => $this->totals($this->filtered($request)),
+            'canExport' => $request->user()->can('reports.export'),
+            'canFilterCashier' => $request->canFilterCashier(),
+            'cashiers' => $request->canFilterCashier() ? $reports->cashiers() : [],
+        ]);
+    }
+
+    public function report(ReceiptListRequest $request): View
+    {
+        $totals = $this->totals($this->filtered($request));
+        $receipts = $this->filtered($request)
+            ->orderByDesc('issued_at')
+            ->orderByDesc('id')
+            ->limit(self::PRINT_LIMIT)
+            ->get();
+
+        $filters = $this->filterValues($request);
+
+        return view('receipts.report-print', [
+            'receipts' => $receipts,
+            'totals' => $totals,
+            'search' => $request->searchTerm(),
+            'filters' => $filters + [
+                'cashierName' => $filters['cashier'] === null ? null : User::query()->whereKey($filters['cashier'])->value('name'),
+                'fromLabel' => $request->fromDate()?->format('d/m/Y'),
+                'toLabel' => $request->toDate()?->format('d/m/Y'),
+            ],
+            'limit' => self::PRINT_LIMIT,
+            'truncated' => $totals['issuedCount'] + $totals['voidedCount'] > self::PRINT_LIMIT,
+            'generatedAt' => now()->format('d/m/Y H:i'),
+            'generatedBy' => $request->user()->name,
+        ]);
     }
 
     public function show(Receipt $receipt): View
@@ -74,6 +105,69 @@ class ReceiptController extends Controller
         }, 3);
 
         return redirect()->route('receipts.show', $receipt)->with('status', 'Recibo anulado correctamente.');
+    }
+
+    /**
+     * Recibos que cumplen la búsqueda y los filtros, sin orden. Lo comparten
+     * el listado, sus totales y la versión imprimible.
+     *
+     * @return Builder<Receipt>
+     */
+    private function filtered(ReceiptListRequest $request): Builder
+    {
+        $search = $request->searchTerm();
+        $from = $request->fromDate();
+        $to = $request->toDate();
+        $status = $request->statusFilter();
+        $cashier = $request->cashierId();
+
+        return Receipt::query()
+            ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
+            ->when($from !== null, fn (Builder $query) => $query->where('issued_at', '>=', $from->copy()->startOfDay()))
+            ->when($to !== null, fn (Builder $query) => $query->where('issued_at', '<=', $to->copy()->endOfDay()))
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status->value))
+            ->when($cashier !== null, fn (Builder $query) => $query->where('received_by', $cashier));
+    }
+
+    /**
+     * Cantidad y total de emitidos y anulados de todos los recibos filtrados;
+     * el ingreso neto es el total emitido.
+     *
+     * @param  Builder<Receipt>  $query
+     * @return array{issuedCount: int, issuedTotal: string, voidedCount: int, voidedTotal: string, net: string}
+     */
+    private function totals(Builder $query): array
+    {
+        $rows = $query->toBase()
+            ->selectRaw('status, COUNT(*) as receipts, COALESCE(SUM(total), 0) as total')
+            ->groupBy('status')
+            ->get()
+            ->keyBy('status');
+
+        $issued = $rows[ReceiptStatus::Issued->value] ?? null;
+        $voided = $rows[ReceiptStatus::Voided->value] ?? null;
+        $issuedTotal = bcadd((string) ($issued->total ?? '0'), '0', 2);
+
+        return [
+            'issuedCount' => (int) ($issued->receipts ?? 0),
+            'issuedTotal' => $issuedTotal,
+            'voidedCount' => (int) ($voided->receipts ?? 0),
+            'voidedTotal' => bcadd((string) ($voided->total ?? '0'), '0', 2),
+            'net' => $issuedTotal,
+        ];
+    }
+
+    /**
+     * @return array{from: string, to: string, status: string, cashier: ?int}
+     */
+    private function filterValues(ReceiptListRequest $request): array
+    {
+        return [
+            'from' => $request->fromDate()?->format('Y-m-d') ?? '',
+            'to' => $request->toDate()?->format('Y-m-d') ?? '',
+            'status' => $request->statusFilter()?->value ?? '',
+            'cashier' => $request->cashierId(),
+        ];
     }
 
     /**

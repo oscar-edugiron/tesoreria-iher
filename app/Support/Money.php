@@ -30,4 +30,13 @@ class Money
 
         return 'L '.($isNegative && bccomp($rounded, '0', 2) !== 0 ? '-' : '').$grouped.'.'.$decimals;
     }
+
+    /**
+     * Igual que {@see format()} pero sin el símbolo: «1,250.00». Para tablas
+     * compactas con la moneda indicada aparte.
+     */
+    public static function formatPlain(string|int|float|null $amount): string
+    {
+        return substr(self::format($amount), 2);
+    }
 }

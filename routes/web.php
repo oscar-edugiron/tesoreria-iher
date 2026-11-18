@@ -87,6 +87,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/students/{student}/payments/create', [PaymentController::class, 'create'])->middleware('can:payments.create')->name('students.payments.create');
     Route::post('/students/{student}/payments', [PaymentController::class, 'store'])->middleware('can:payments.create')->name('students.payments.store');
     Route::get('/receipts', [ReceiptController::class, 'index'])->middleware('can:receipts.view')->name('receipts.index');
+    Route::get('/receipts/reporte/imprimir', [ReceiptController::class, 'report'])->middleware(['can:receipts.view', 'can:reports.export'])->name('receipts.report');
     Route::get('/receipts/{receipt}', [ReceiptController::class, 'show'])->middleware('can:receipts.view')->name('receipts.show');
     Route::get('/receipts/{receipt}/void', [ReceiptController::class, 'voidForm'])->middleware('can:receipts.void')->name('receipts.void.form');
     Route::patch('/receipts/{receipt}/void', [ReceiptController::class, 'void'])->middleware('can:receipts.void')->name('receipts.void');
@@ -97,4 +98,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/reportes/ingresos-por-periodo/imprimir', [ReportController::class, 'periodPrint'])->middleware(['can:reports.income', 'can:reports.export'])->name('reports.period.print');
     Route::get('/reportes/ingresos-por-concepto', [ReportController::class, 'concepts'])->middleware('can:reports.income')->name('reports.concepts');
     Route::get('/reportes/ingresos-por-concepto/imprimir', [ReportController::class, 'conceptsPrint'])->middleware(['can:reports.income', 'can:reports.export'])->name('reports.concepts.print');
+    Route::get('/reportes/saldos-pendientes', [ReportController::class, 'pending'])->middleware('can:reports.view')->name('reports.pending');
+    Route::get('/reportes/saldos-pendientes/imprimir', [ReportController::class, 'pendingPrint'])->middleware(['can:reports.view', 'can:reports.export'])->name('reports.pending.print');
+    Route::get('/reportes/por-grado', [ReportController::class, 'grade'])->middleware('can:reports.view')->name('reports.grade');
+    Route::get('/reportes/por-grado/imprimir', [ReportController::class, 'gradePrint'])->middleware(['can:reports.view', 'can:reports.export'])->name('reports.grade.print');
 });

@@ -1851,3 +1851,129 @@ td.celda-acciones .boton-pequeno {
         overflow: visible;
     }
 }
+
+/* Reportes de saldos: tabla matriz por grado */
+.tabla-reporte tr.fila-subtotal th,
+.tabla-reporte tr.fila-subtotal td {
+    background: #fafbfd;
+    font-weight: bold;
+}
+
+.celda-detalle {
+    display: block;
+    color: var(--texto-suave);
+    font-size: 0.75rem;
+    font-weight: normal;
+}
+
+.tabla-matriz {
+    font-size: 0.8rem;
+}
+
+.tabla-matriz th,
+.tabla-matriz td {
+    padding: 0.35rem 0.4rem;
+    vertical-align: top;
+}
+
+.tabla-matriz td.celda-matriz {
+    min-width: 5.5rem;
+    white-space: nowrap;
+}
+
+.tabla-matriz .celda-monto {
+    display: block;
+}
+
+.tabla-matriz .insignia {
+    padding: 0.05rem 0.45rem;
+    font-size: 0.7rem;
+}
+
+@media print {
+    .hoja-ancha .tabla-matriz {
+        font-size: 7pt;
+    }
+
+    .hoja-ancha .tabla-matriz th,
+    .hoja-ancha .tabla-matriz td {
+        padding: 0.15rem 0.2rem;
+    }
+
+    .hoja-ancha .tabla-matriz .insignia {
+        padding: 0 0.3rem;
+        border: 1px solid #999;
+        background: #fff;
+        font-size: 6.5pt;
+    }
+}
+
+.hoja-reporte.hoja-ancha {
+    max-width: none;
+}
+
+/* Matriz por grado: pantalla (el nombre no se parte palabra por palabra) */
+.tabla-matriz .col-estudiante {
+    min-width: 180px;
+}
+
+/* Matriz por grado: versión imprimible compacta, cabe en una hoja horizontal */
+.tabla-matriz-compacta {
+    width: 100%;
+    table-layout: auto;
+    font-size: 7pt;
+}
+
+.tabla-matriz-compacta th,
+.tabla-matriz-compacta td {
+    padding: 0.12rem 0.2rem;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.tabla-matriz-compacta td.celda-compacta {
+    min-width: 0;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tabla-matriz-compacta .col-estudiante {
+    min-width: 0;
+    width: 24%;
+}
+
+.tabla-matriz-compacta .dni-linea {
+    white-space: nowrap;
+}
+
+.matriz-leyenda {
+    margin: 0 0 0.4rem;
+    font-size: 8pt;
+}
+
+.matriz-clave {
+    display: inline-block;
+    min-width: 1.4em;
+    padding: 0 0.3em;
+    border: 1px solid #999;
+    text-align: center;
+    font-weight: bold;
+}
+
+.matriz-pagado {
+    background: #d7f0dd;
+}
+
+.matriz-parcial {
+    background: #fff0b3;
+}
+
+.matriz-pendiente {
+    background: #e6e6e6;
+    color: #444;
+}
+
+.celda-sin-cargo {
+    color: #777;
+    text-align: center;
+}
