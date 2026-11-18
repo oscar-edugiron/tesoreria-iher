@@ -1659,3 +1659,195 @@ td.celda-acciones .boton-pequeno {
         margin-left: 0;
     }
 }
+
+/* --- Reportes --------------------------------------------------------------- */
+.icono-reportes {
+    --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18'/%3E%3Cpath d='M6 21V11M12 21V4M18 21v-7'/%3E%3C/svg%3E");
+}
+
+.filtros-reporte {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+}
+
+.filtros-reporte .filtro {
+    flex: 0 1 12rem;
+}
+
+.filtros-reporte .filtro label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+.filtros-reporte .filtro input,
+.filtros-reporte .filtro select {
+    width: 100%;
+}
+
+.filtros-reporte .boton {
+    margin: 0;
+}
+
+.reporte-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.reporte-acciones .boton {
+    margin: 0;
+}
+
+.reporte-subtitulo {
+    margin: 1.5rem 0 0.25rem;
+    font-size: 1.15rem;
+}
+
+.tabla-reporte {
+    margin: 0.5rem 0 1rem;
+}
+
+.tabla-reporte th.monto,
+.tabla-reporte td.monto {
+    text-align: right;
+}
+
+.tabla-reporte tfoot th,
+.tabla-reporte tfoot td {
+    border-top: 2px solid var(--texto);
+    background: #f4f5fa;
+    font-weight: bold;
+}
+
+.tabla-reporte tr.fila-tipo th {
+    background: var(--amarillo-suave);
+    font-size: 0.85rem;
+}
+
+.reporte-grafico {
+    margin: 0.5rem 0 1rem;
+}
+
+.reporte-grafico svg {
+    width: 100%;
+    max-width: 44rem;
+    height: auto;
+}
+
+/* Versión imprimible: hoja sencilla, también legible en pantalla */
+.hoja-reporte {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+    background: #fff;
+    color: #000;
+}
+
+.hoja-reporte .reporte-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid #000;
+}
+
+.hoja-reporte .reporte-cabecera .logo {
+    width: 6rem;
+    height: auto;
+}
+
+.hoja-reporte .reporte-cabecera p {
+    margin: 0;
+}
+
+.hoja-reporte .reporte-institucion {
+    font-size: 1.15rem;
+    font-weight: bold;
+}
+
+.hoja-reporte h1 {
+    margin: 1rem 0 0.25rem;
+    font-size: 1.5rem;
+}
+
+.hoja-reporte .reporte-filtros {
+    margin: 0 0 1rem;
+    color: #333;
+}
+
+.hoja-reporte .reporte-generado {
+    margin-top: 1.5rem;
+    color: #333;
+    font-size: 0.85rem;
+}
+
+.hoja-reporte .reporte-aviso {
+    margin-bottom: 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--borde);
+    border-radius: 0.5rem;
+}
+
+@media print {
+    @page {
+        margin: 12mm;
+    }
+
+    html,
+    body {
+        background: #fff !important;
+        color: #000;
+        font-size: 11pt;
+    }
+
+    .hoja-reporte {
+        max-width: none;
+        padding: 0;
+        box-shadow: none;
+    }
+
+    .hoja-reporte table {
+        margin: 0.4rem 0 0.8rem;
+        font-size: 10pt;
+    }
+
+    .hoja-reporte thead {
+        display: table-header-group;
+    }
+
+    .hoja-reporte tr {
+        break-inside: avoid;
+    }
+
+    .hoja-reporte th,
+    .hoja-reporte td {
+        padding: 0.3rem 0.4rem;
+        border-bottom: 1px solid #999;
+        background: #fff;
+    }
+
+    .hoja-reporte th {
+        border-radius: 0;
+        font-weight: bold;
+    }
+
+    .hoja-reporte tfoot th,
+    .hoja-reporte tfoot td {
+        border-top: 2px solid #000;
+        background: #fff;
+    }
+
+    .hoja-reporte svg {
+        max-width: 100%;
+    }
+
+    .hoja-reporte .tabla-contenedor {
+        overflow: visible;
+    }
+}

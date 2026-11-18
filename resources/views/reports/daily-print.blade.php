@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ingresos diarios | Tesorería IHER</title>
+    <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+</head>
+<body>
+    <main class="hoja-reporte">
+        <p class="no-imprimir reporte-aviso">Use Ctrl+P para imprimir o guardar como PDF. <a href="{{ route('reports.daily', request()->query()) }}">Volver al reporte</a></p>
+        <header class="reporte-cabecera">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <div>
+                <p class="reporte-institucion">Instituto Hondureño de Educación por Radio</p>
+                <p>Sede Choluteca</p>
+            </div>
+        </header>
+        <h1>Ingresos diarios</h1>
+        <p class="reporte-filtros">Fecha: {{ $filters['dateLabel'] }} · Cajero: {{ $filters['cashierName'] ?? 'Todos' }}</p>
+        <p><strong>Total cobrado: {{ \App\Support\Money::format($report['total']) }}</strong> · Recibos válidos: {{ $report['count'] }}</p>
+        <h2 class="reporte-subtitulo">Recibos emitidos</h2>
+        @if ($report['receipts'] === [])
+            <p>No hay recibos en esta fecha.</p>
+        @else
+            <table class="tabla-reporte">
+                <thead><tr><th>Recibo</th><th>Hora</th><th>Estudiante</th><th>Conceptos pagados</th><th>Forma de pago</th><th>Cajero</th><th class="monto">Total</th></tr></thead>
+                <tbody>
+                    @foreach ($report['receipts'] as $receipt)
+                        <tr>
+                            <td>{{ $receipt['number'] }}</td>
+                            <td>{{ $receipt['time'] }}</td>
+                            <td>{{ $receipt['student'] }}</td>
+                            <td>{{ $receipt['concepts'] }}</td>
+                            <td>{{ $receipt['method'] }}</td>
+                            <td>{{ $receipt['cashier'] }}</td>
+                            <td class="monto">{{ \App\Support\Money::format($receipt['total']) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+                <tfoot><tr><th colspan="6">Total</th><td class="monto">{{ \App\Support\Money::format($report['total']) }}</td></tr></tfoot>
+            </table>
+            <h2 class="reporte-subtitulo">Subtotal por cajero</h2>
+            <table class="tabla-reporte">
+                <thead><tr><th>Cajero</th><th class="monto">Recibos</th><th class="monto">Total</th></tr></thead>
+                <tbody>
+                    @foreach ($report['byCashier'] as $row)
+                        <tr><td>{{ $row['name'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <h2 class="reporte-subtitulo">Subtotal por forma de pago</h2>
+            <table class="tabla-reporte">
+                <thead><tr><th>Forma de pago</th><th class="monto">Recibos</th><th class="monto">Total</th></tr></thead>
+                <tbody>
+                    @foreach ($report['byMethod'] as $row)
+                        <tr><td>{{ $row['method'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+        <h2 class="reporte-subtitulo">Recibos anulados</h2>
+        <p>Emitidos en esta fecha y anulados después. No suman en el total.</p>
+        @if ($report['voided'] === [])
+            <p>No hay recibos anulados de esta fecha.</p>
+        @else
+            <table class="tabla-reporte">
+                <thead><tr><th>Recibo</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Fecha de anulación</th><th>Motivo</th></tr></thead>
+                <tbody>
+                    @foreach ($report['voided'] as $receipt)
+                        <tr>
+                            <td>{{ $receipt['number'] }}</td>
+                            <td>{{ $receipt['student'] }}</td>
+                            <td class="monto">{{ \App\Support\Money::format($receipt['total']) }}</td>
+                            <td>{{ $receipt['voidedBy'] }}</td>
+                            <td>{{ $receipt['voidedAt'] }}</td>
+                            <td>{{ $receipt['reason'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+        <p class="reporte-generado">Generado el {{ $generatedAt }} por {{ $generatedBy }}</p>
+    </main>
+</body>
+</html>

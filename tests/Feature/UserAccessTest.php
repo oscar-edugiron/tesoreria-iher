@@ -19,12 +19,12 @@ class UserAccessTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(19, Permission::count());
+        $this->assertSame(23, Permission::count());
         $admin = User::factory()->create()->assignRole('Administrador');
         $director = User::factory()->create()->assignRole('Directora');
         $cashier = User::factory()->create()->assignRole('Cajero');
 
-        foreach (['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'students.view', 'students.create', 'students.update', 'catalogs.manage', 'enrollments.view', 'enrollments.create', 'enrollments.update', 'fees.manage', 'charges.view', 'charges.create', 'charges.void', 'payments.create', 'receipts.view', 'receipts.void'] as $permission) {
+        foreach (['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'students.view', 'students.create', 'students.update', 'catalogs.manage', 'enrollments.view', 'enrollments.create', 'enrollments.update', 'fees.manage', 'charges.view', 'charges.create', 'charges.void', 'payments.create', 'receipts.view', 'receipts.void', 'reports.view', 'reports.income', 'reports.export', 'reports.filter-cashier'] as $permission) {
             $this->assertTrue($admin->can($permission));
         }
 
@@ -48,6 +48,9 @@ class UserAccessTest extends TestCase
             $this->assertFalse($user->can('payments.create'));
             $this->assertFalse($user->can('receipts.view'));
             $this->assertFalse($user->can('receipts.void'));
+            foreach (['reports.view', 'reports.income', 'reports.export', 'reports.filter-cashier'] as $reportPermission) {
+                $this->assertFalse($user->can($reportPermission));
+            }
         }
     }
 
@@ -57,7 +60,7 @@ class UserAccessTest extends TestCase
         $this->seed();
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(19, Permission::count());
+        $this->assertSame(23, Permission::count());
         $this->assertSame(0, User::count());
     }
 

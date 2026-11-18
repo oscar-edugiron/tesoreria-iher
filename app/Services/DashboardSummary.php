@@ -186,6 +186,20 @@ class DashboardSummary
      */
     public function incomeChart(array $income): array
     {
+        return $this->lineChart($income, self::MONTH_LABELS);
+    }
+
+    /**
+     * Geometría de un gráfico de área y línea (viewBox 640 x 300) con un punto
+     * por valor. Una etiqueta vacía no se dibuja (sirve para espaciar las del
+     * eje cuando hay muchos puntos). Con un solo punto se centra.
+     *
+     * @param  list<string>  $values
+     * @param  list<string>  $labelTexts  Una etiqueta por valor.
+     * @return array{width: int, height: int, baseline: float, guides: list<array{y: float, textY: float, label: string}>, labels: list<array{x: float, text: string}>, points: string, area: string, dots: list<array{x: float, y: float}>}
+     */
+    public function lineChart(array $values, array $labelTexts): array
+    {
         $width = 640;
         $height = 300;
         $left = 96.0;
@@ -195,7 +209,7 @@ class DashboardSummary
 
         $maximum = 0.0;
 
-        foreach ($income as $value) {
+        foreach ($values as $value) {
             $maximum = max($maximum, (float) $value);
         }
 
@@ -217,17 +231,24 @@ class DashboardSummary
         $labels = [];
         $dots = [];
         $points = [];
-        $spacing = ($right - $left) / 11;
+        $count = count($values);
+        $spacing = $count > 1 ? ($right - $left) / ($count - 1) : 0.0;
 
-        foreach (self::MONTH_LABELS as $index => $text) {
-            $x = round($left + $spacing * $index, 1);
-            $y = round($bottom - ($bottom - $top) * ((float) $income[$index] / $axisMaximum), 1);
-            $labels[] = ['x' => $x, 'text' => $text];
+        foreach (array_values($values) as $index => $value) {
+            $x = $count > 1 ? round($left + $spacing * $index, 1) : round(($left + $right) / 2, 1);
+            $y = round($bottom - ($bottom - $top) * ((float) $value / $axisMaximum), 1);
+
+            if (($labelTexts[$index] ?? '') !== '') {
+                $labels[] = ['x' => $x, 'text' => $labelTexts[$index]];
+            }
+
             $dots[] = ['x' => $x, 'y' => $y];
             $points[] = $this->number($x).','.$this->number($y);
         }
 
         $line = implode(' ', $points);
+        $firstX = $dots[0]['x'] ?? $left;
+        $lastX = $dots[$count - 1]['x'] ?? $right;
 
         return [
             'width' => $width,
@@ -236,7 +257,7 @@ class DashboardSummary
             'guides' => $guides,
             'labels' => $labels,
             'points' => $line,
-            'area' => $line.' '.$this->number($right).','.$this->number($bottom).' '.$this->number($left).','.$this->number($bottom),
+            'area' => $line.' '.$this->number($lastX).','.$this->number($bottom).' '.$this->number($firstX).','.$this->number($bottom),
             'dots' => $dots,
         ];
     }

@@ -20,6 +20,9 @@
                 @can('receipts.view')
                     <a class="lateral-enlace activo" href="{{ route('receipts.index') }}" aria-current="page"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @canany(['reports.view', 'reports.income', 'receipts.view'])
+                    <a class="lateral-enlace" href="{{ route('reports.index') }}"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
+                @endcanany
                 @can('catalogs.manage')
                     <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
                 @endcan
