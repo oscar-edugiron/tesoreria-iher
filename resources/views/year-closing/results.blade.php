@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resultados del año {{ $year->year }} | Tesorería IHER</title>
+    <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+</head>
+<body>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @canany(['reports.view', 'reports.income', 'receipts.view'])
+                    <a class="lateral-enlace" href="{{ route('reports.index') }}"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
+                @endcanany
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('academic-results.manage')
+                    <a class="lateral-enlace activo" href="{{ route('year-closing.index') }}" aria-current="page"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cierre de año</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('year-closing.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a cierre de año</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-cierre-anio" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Resultados del año {{ $year->year }}</h1>
+                        <p>Registre si cada estudiante matriculado aprobó o reprobó. Los resultados no modifican cobros ni recibos.</p>
+                    </div>
+                </div>
+                @if (session('status'))
+                    <p class="exito" role="status">{{ session('status') }}</p>
+                @endif
+                @if ($errors->any())
+                    <div class="error" role="alert">
+                        @foreach ($errors->all() as $error)
+                            <p>{{ $error }}</p>
+                        @endforeach
+                    </div>
+                @endif
+                @if ($closed)
+                    <p class="aviso">Los resultados de este año están cerrados.</p>
+                @endif
+                <section class="panel" aria-label="Filtros">
+                    <form class="filtros-reporte" method="GET" action="{{ route('year-closing.results', $year) }}">
+                        <div class="filtro">
+                            <label for="grade_id">Grado</label>
+                            <select id="grade_id" name="grade_id">
+                                <option value="">Todos</option>
+                                @foreach ($grades as $option)
+                                    <option value="{{ $option->id }}" @selected($filters['grade'] === $option->id)>{{ $option->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="filtro">
+                            <label for="section_id">Sección</label>
+                            <select id="section_id" name="section_id">
+                                <option value="">Todas</option>
+                                @foreach ($sections as $option)
+                                    <option value="{{ $option->id }}" @selected($filters['section'] === $option->id)>{{ $option->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button class="boton boton-secundario" type="submit"><span class="icono icono-filtro" aria-hidden="true"></span>Filtrar</button>
+                        <a class="boton boton-secundario" href="{{ route('year-closing.summary', $year) }}"><span class="icono icono-reportes" aria-hidden="true"></span>Ver resumen</a>
+                    </form>
+                </section>
+                <section class="panel" aria-label="Matrículas del año">
+                    @if ($enrollments->isEmpty())
+                        <p class="grafico-vacio">No hay matrículas con estos filtros.</p>
+                    @else
+                        <form method="POST" action="{{ route('year-closing.results.update', array_filter(['academicYear' => $year, 'grade_id' => $filters['grade'], 'section_id' => $filters['section']])) }}">
+                            @csrf
+                            @method('PUT')
+                            <div class="tabla-contenedor">
+                                <table class="tabla-resultados">
+                                    <thead>
+                                        <tr><th>Estudiante</th><th>DNI</th><th>Grado</th><th>Carrera</th><th>Sección</th><th>Estado</th><th>Resultado</th><th>Observación</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($enrollments as $enrollment)
+                                            <tr>
+                                                <td>{{ $enrollment->student->last_names }}, {{ $enrollment->student->first_names }}</td>
+                                                <td>{{ $enrollment->student->dni ?? '—' }}</td>
+                                                <td>{{ $enrollment->grade->name }}</td>
+                                                <td>{{ $enrollment->career?->name ?? '—' }}</td>
+                                                <td>{{ $enrollment->section?->name ?? '—' }}</td>
+                                                <td>
+                                                    @if ($enrollment->isWithdrawn())
+                                                        <span class="insignia insignia-roja">Retirado</span>
+                                                    @else
+                                                        <span class="insignia insignia-verde">Matriculado</span>
+                                                    @endif
+                                                </td>
+                                                @if ($enrollment->isWithdrawn())
+                                                    <td>—</td>
+                                                    <td>—</td>
+                                                @elseif ($closed)
+                                                    <td>{{ $enrollment->academic_result?->value ?? 'Pendiente' }}</td>
+                                                    <td>{{ $enrollment->result_notes ?? '—' }}</td>
+                                                @else
+                                                    @php($current = old("results.{$enrollment->id}.result", $enrollment->academic_result?->value))
+                                                    <td>
+                                                        <label class="solo-lectores" for="result_{{ $enrollment->id }}">Resultado de {{ $enrollment->student->last_names }}</label>
+                                                        <select id="result_{{ $enrollment->id }}" name="results[{{ $enrollment->id }}][result]">
+                                                            <option value="">Pendiente</option>
+                                                            <option value="Aprobado" @selected($current === 'Aprobado')>Aprobado</option>
+                                                            <option value="Reprobado" @selected($current === 'Reprobado')>Reprobado</option>
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <label class="solo-lectores" for="notes_{{ $enrollment->id }}">Observación de {{ $enrollment->student->last_names }}</label>
+                                                        <input id="notes_{{ $enrollment->id }}" name="results[{{ $enrollment->id }}][notes]" value="{{ old("results.{$enrollment->id}.notes", $enrollment->result_notes) }}" maxlength="255">
+                                                    </td>
+                                                @endif
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                            @unless ($closed)
+                                <div class="acciones">
+                                    <button class="boton boton-principal" type="submit">Guardar resultados</button>
+                                </div>
+                            @endunless
+                        </form>
+                    @endif
+                </section>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

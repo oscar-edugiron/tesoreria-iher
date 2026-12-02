@@ -13,6 +13,7 @@ use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\YearClosingController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -102,4 +103,8 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/reportes/saldos-pendientes/imprimir', [ReportController::class, 'pendingPrint'])->middleware(['can:reports.view', 'can:reports.export'])->name('reports.pending.print');
     Route::get('/reportes/por-grado', [ReportController::class, 'grade'])->middleware('can:reports.view')->name('reports.grade');
     Route::get('/reportes/por-grado/imprimir', [ReportController::class, 'gradePrint'])->middleware(['can:reports.view', 'can:reports.export'])->name('reports.grade.print');
+    Route::get('/cierre-de-ano', [YearClosingController::class, 'index'])->middleware('can:academic-results.manage')->name('year-closing.index');
+    Route::get('/cierre-de-ano/{academicYear}/resultados', [YearClosingController::class, 'results'])->middleware('can:academic-results.manage')->name('year-closing.results');
+    Route::put('/cierre-de-ano/{academicYear}/resultados', [YearClosingController::class, 'updateResults'])->middleware('can:academic-results.manage')->name('year-closing.results.update');
+    Route::get('/cierre-de-ano/{academicYear}/resumen', [YearClosingController::class, 'summary'])->middleware('can:academic-results.manage')->name('year-closing.summary');
 });

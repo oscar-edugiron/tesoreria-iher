@@ -9,6 +9,7 @@ use App\Models\Shift;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -52,7 +53,7 @@ class CatalogController extends Controller
         $model = $this->modelFor($catalog);
 
         $items = $model::query()
-            ->when($catalog === 'grades', fn (Builder $query) => $query->orderBy('sort_order'))
+            ->when($catalog === 'grades', fn (Builder $query) => $query->with('nextGrade')->orderBy('sort_order'))
             ->orderBy('name')
             ->orderBy('id')
             ->get();
@@ -62,7 +63,7 @@ class CatalogController extends Controller
 
     public function create(string $catalog): View
     {
-        return view('catalogs.create', $this->viewData($catalog));
+        return view('catalogs.create', $this->viewData($catalog) + ['nextGradeOptions' => $this->nextGradeOptions($catalog, null)]);
     }
 
     public function store(Request $request, string $catalog): RedirectResponse
@@ -77,7 +78,9 @@ class CatalogController extends Controller
 
     public function edit(string $catalog, int $id): View
     {
-        return view('catalogs.edit', $this->viewData($catalog) + ['item' => $this->findItem($catalog, $id)]);
+        $item = $this->findItem($catalog, $id);
+
+        return view('catalogs.edit', $this->viewData($catalog) + ['item' => $item, 'nextGradeOptions' => $this->nextGradeOptions($catalog, $item)]);
     }
 
     public function update(Request $request, string $catalog, int $id): RedirectResponse
@@ -115,6 +118,32 @@ class CatalogController extends Controller
     private function findItem(string $catalog, int $id): Model
     {
         return $this->modelFor($catalog)::query()->findOrFail($id);
+    }
+
+    /**
+     * Grados que se pueden elegir como «grado siguiente»: los demás grados
+     * activos y, al editar, el que ya está asignado aunque esté inactivo.
+     *
+     * @return Collection<int, Grade>
+     */
+    private function nextGradeOptions(string $catalog, ?Model $current): Collection
+    {
+        if ($catalog !== 'grades') {
+            return new Collection;
+        }
+
+        return Grade::query()
+            ->where(function (Builder $query) use ($current): void {
+                $query->where('is_active', true);
+
+                if ($current instanceof Grade && $current->next_grade_id !== null) {
+                    $query->orWhere('id', $current->next_grade_id);
+                }
+            })
+            ->when($current !== null, fn (Builder $query) => $query->whereKeyNot($current->getKey()))
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
     }
 
     /**
@@ -158,7 +187,31 @@ class CatalogController extends Controller
             ];
         }
 
-        return $request->validate($rules, $messages);
+        if ($catalog === 'grades') {
+            $request->merge(['is_final' => $request->has('is_final') ? $request->input('is_final') : false]);
+
+            $rules['next_grade_id'] = ['nullable', 'integer', 'exists:grades,id'];
+
+            if ($current !== null) {
+                $rules['next_grade_id'][] = Rule::notIn([$current->getKey()]);
+            }
+
+            $rules['is_final'] = ['boolean'];
+            $messages += [
+                'next_grade_id.integer' => 'El grado siguiente no es válido.',
+                'next_grade_id.exists' => 'El grado siguiente no existe.',
+                'next_grade_id.not_in' => 'Un grado no puede ser su propio grado siguiente.',
+                'is_final.boolean' => 'El valor de «Es el último grado» no es válido.',
+            ];
+        }
+
+        $data = $request->validate($rules, $messages);
+
+        if ($catalog === 'grades' && $data['is_final'] && ($data['next_grade_id'] ?? null) !== null) {
+            throw ValidationException::withMessages(['is_final' => 'Un grado no puede tener grado siguiente y ser el último grado a la vez.']);
+        }
+
+        return $data;
     }
 
     private function duplicateMessage(string $catalog): string

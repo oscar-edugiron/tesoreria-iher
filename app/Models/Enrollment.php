@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AcademicResult;
 use App\Enums\EnrollmentStatus;
 use Database\Factories\EnrollmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -34,6 +35,8 @@ class Enrollment extends Model
             'enrolled_on' => 'date',
             'withdrawn_on' => 'date',
             'status' => EnrollmentStatus::class,
+            'academic_result' => AcademicResult::class,
+            'result_recorded_at' => 'datetime',
         ];
     }
 
@@ -45,6 +48,30 @@ class Enrollment extends Model
     public function isWithdrawn(): bool
     {
         return $this->status === EnrollmentStatus::Withdrawn;
+    }
+
+    /**
+     * Egresado: aprobado en un grado marcado como último. No se guarda.
+     */
+    public function isGraduated(): bool
+    {
+        return $this->academic_result === AcademicResult::Approved && $this->grade->is_final;
+    }
+
+    /**
+     * @return BelongsTo<self, $this>
+     */
+    public function previousEnrollment(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'previous_enrollment_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function resultRecorder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'result_recorded_by');
     }
 
     /**

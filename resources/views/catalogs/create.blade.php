@@ -26,6 +26,9 @@
                 @can('catalogs.manage')
                     <a class="lateral-enlace activo" href="{{ route('catalogs.home') }}" aria-current="page"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
                 @endcan
+                @can('academic-results.manage')
+                    <a class="lateral-enlace" href="{{ route('year-closing.index') }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cierre de año</a>
+                @endcan
                 @can('fees.manage')
                     <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
                     <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
@@ -72,6 +75,20 @@
                         <div class="campo"><label for="name">Nombre</label><input id="name" name="name" value="{{ old('name') }}" maxlength="100" required></div>
                         @if ($hasSortOrder)
                             <div class="campo"><label for="sort_order">Orden en las listas (0 a 999)</label><input id="sort_order" name="sort_order" type="number" min="0" max="999" step="1" value="{{ old('sort_order', 0) }}" required></div>
+                        @endif
+                        @if ($catalog === 'grades')
+                            <div class="campo">
+                                <label for="next_grade_id">Grado siguiente</label>
+                                <select id="next_grade_id" name="next_grade_id">
+                                    <option value="">Ninguno</option>
+                                    @foreach ($nextGradeOptions as $option)
+                                        <option value="{{ $option->id }}" @selected((string) old('next_grade_id') === (string) $option->id)>{{ $option->name }}{{ $option->is_active ? '' : ' (inactivo)' }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="ayuda-campo">Grado al que pasa un estudiante aprobado en este grado.</p>
+                            </div>
+                            <div class="campo casilla"><input id="is_final" type="checkbox" name="is_final" value="1" @checked((bool) old('is_final'))><label for="is_final">Es el último grado (egresa)</label></div>
+                            <p class="ayuda-campo">Un estudiante aprobado en este grado egresa. No puede tener grado siguiente.</p>
                         @endif
                         <div class="acciones">
                             <button class="boton boton-principal" type="submit">Crear {{ $texts['singularLower'] }}</button>

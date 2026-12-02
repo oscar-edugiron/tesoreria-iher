@@ -96,6 +96,11 @@ class EnrollmentController extends Controller
                     ->redirectTo(route('students.show', $enrollment->student_id));
             }
 
+            if ($locked->academic_result !== null) {
+                throw ValidationException::withMessages(['enrollment' => 'Quite primero el resultado académico de esta matrícula.'])
+                    ->redirectTo(route('enrollments.withdraw.form', $enrollment));
+            }
+
             if ($request->string('withdrawn_on')->toString() < $locked->enrolled_on->toDateString()) {
                 throw ValidationException::withMessages(['withdrawn_on' => 'La fecha de retiro no puede ser anterior a la fecha de matrícula.'])
                     ->redirectTo(route('enrollments.withdraw.form', $enrollment));

@@ -22,7 +22,12 @@ class AcademicYear extends Model
      */
     protected function casts(): array
     {
-        return ['year' => 'integer', 'is_active' => 'boolean'];
+        return ['year' => 'integer', 'is_active' => 'boolean', 'results_closed_at' => 'datetime', 'results_reopened_at' => 'datetime'];
+    }
+
+    public function resultsAreClosed(): bool
+    {
+        return $this->results_closed_at !== null;
     }
 
     /**

@@ -26,6 +26,9 @@
                 @can('catalogs.manage')
                     <a class="lateral-enlace activo" href="{{ route('catalogs.home') }}" aria-current="page"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
                 @endcan
+                @can('academic-results.manage')
+                    <a class="lateral-enlace" href="{{ route('year-closing.index') }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cierre de año</a>
+                @endcan
                 @can('fees.manage')
                     <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
                     <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
@@ -79,13 +82,22 @@
                     </div>
                     <div class="tabla-contenedor">
                         <table>
-                            <thead><tr><th>Nombre</th>@if ($hasSortOrder)<th>Orden</th>@endif<th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <thead><tr><th>Nombre</th>@if ($hasSortOrder)<th>Orden</th><th>Al aprobar</th>@endif<th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
                             <tbody>
                                 @forelse ($items as $item)
                                     <tr>
                                         <td>{{ $item->name }}</td>
                                         @if ($hasSortOrder)
                                             <td>{{ $item->sort_order }}</td>
+                                            <td>
+                                                @if ($item->is_final)
+                                                    <span class="insignia insignia-verde">Egresa</span>
+                                                @elseif ($item->nextGrade)
+                                                    {{ $item->nextGrade->name }}
+                                                @else
+                                                    <span class="insignia insignia-gris">Sin regla</span>
+                                                @endif
+                                            </td>
                                         @endif
                                         <td><span class="insignia {{ $item->is_active ? 'insignia-verde' : 'insignia-gris' }}">{{ $item->is_active ? 'Activo' : 'Inactivo' }}</span></td>
                                         <td class="celda-acciones">
@@ -106,7 +118,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ $hasSortOrder ? 4 : 3 }}">No hay registros en este catálogo.</td></tr>
+                                    <tr><td colspan="{{ $hasSortOrder ? 5 : 3 }}">No hay registros en este catálogo.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

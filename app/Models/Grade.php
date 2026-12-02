@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['name', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'sort_order', 'is_active', 'next_grade_id', 'is_final'])]
 class Grade extends Model
 {
     /** @use HasFactory<GradeFactory> */
@@ -21,7 +22,17 @@ class Grade extends Model
      */
     protected function casts(): array
     {
-        return ['sort_order' => 'integer', 'is_active' => 'boolean'];
+        return ['sort_order' => 'integer', 'is_active' => 'boolean', 'next_grade_id' => 'integer', 'is_final' => 'boolean'];
+    }
+
+    /**
+     * Grado al que pasa un estudiante aprobado.
+     *
+     * @return BelongsTo<Grade, $this>
+     */
+    public function nextGrade(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'next_grade_id');
     }
 
     /**

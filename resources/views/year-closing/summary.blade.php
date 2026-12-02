@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resumen del año {{ $year->year }} | Tesorería IHER</title>
+    <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+</head>
+<body>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @canany(['reports.view', 'reports.income', 'receipts.view'])
+                    <a class="lateral-enlace" href="{{ route('reports.index') }}"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
+                @endcanany
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('academic-results.manage')
+                    <a class="lateral-enlace activo" href="{{ route('year-closing.index') }}" aria-current="page"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cierre de año</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('year-closing.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a cierre de año</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-cierre-anio" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Resumen del año {{ $year->year }}</h1>
+                        <p>Resultado académico de las matrículas del año, en total y por grado.</p>
+                    </div>
+                </div>
+                @if ($year->resultsAreClosed())
+                    <p class="aviso">Los resultados de este año están cerrados.</p>
+                @endif
+                <div class="tablero-cifras">
+                    <div class="tarjeta-cifra tarjeta-cifra-amarilla">
+                        <span class="tarjeta-cifra-numero">{{ $totals['advancing'] }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Aprobados que avanzan</span>
+                    </div>
+                    <div class="tarjeta-cifra">
+                        <span class="tarjeta-cifra-numero">{{ $totals['graduated'] }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Egresados</span>
+                    </div>
+                    <div class="tarjeta-cifra">
+                        <span class="tarjeta-cifra-numero">{{ $totals['approved_without_rule'] }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Aprobados en grado sin regla</span>
+                    </div>
+                    <div class="tarjeta-cifra">
+                        <span class="tarjeta-cifra-numero">{{ $totals['failed'] }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Reprobados</span>
+                    </div>
+                    <div class="tarjeta-cifra">
+                        <span class="tarjeta-cifra-numero">{{ $totals['withdrawn'] }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Retirados</span>
+                    </div>
+                    <div class="tarjeta-cifra tarjeta-cifra-oscura">
+                        <span class="tarjeta-cifra-numero">{{ $totals['pending'] }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Pendientes</span>
+                        <span class="tarjeta-cifra-detalle">Total de matrículas: {{ $totals['total'] }}</span>
+                    </div>
+                </div>
+                @if ($totals['approved_without_rule'] > 0)
+                    <p class="aviso">Hay aprobados en grados sin regla: configure el grado siguiente o el último grado en Organización académica.</p>
+                @endif
+                <section class="panel" aria-labelledby="titulo-por-grado">
+                    <h2 id="titulo-por-grado">Por grado</h2>
+                    @if ($grades === [])
+                        <p class="grafico-vacio">No hay matrículas en este año.</p>
+                    @else
+                        <div class="tabla-contenedor">
+                            <table class="tabla-reporte">
+                                <thead>
+                                    <tr><th>Grado</th><th>Avanzan</th><th>Egresados</th><th>Sin regla</th><th>Reprobados</th><th>Retirados</th><th>Pendientes</th><th>Total</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($grades as $grade)
+                                        <tr>
+                                            <td>{{ $grade['name'] }}</td>
+                                            <td>{{ $grade['advancing'] }}</td>
+                                            <td>{{ $grade['graduated'] }}</td>
+                                            <td>{{ $grade['approved_without_rule'] }}</td>
+                                            <td>{{ $grade['failed'] }}</td>
+                                            <td>{{ $grade['withdrawn'] }}</td>
+                                            <td>{{ $grade['pending'] }}</td>
+                                            <td>{{ $grade['total'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <th>Total</th>
+                                        <th>{{ $totals['advancing'] }}</th>
+                                        <th>{{ $totals['graduated'] }}</th>
+                                        <th>{{ $totals['approved_without_rule'] }}</th>
+                                        <th>{{ $totals['failed'] }}</th>
+                                        <th>{{ $totals['withdrawn'] }}</th>
+                                        <th>{{ $totals['pending'] }}</th>
+                                        <th>{{ $totals['total'] }}</th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    @endif
+                </section>
+                <div class="acciones">
+                    <a class="boton boton-secundario" href="{{ route('year-closing.results', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
+                </div>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

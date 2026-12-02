@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\AcademicResult;
+use App\Enums\EnrollmentStatus;
+use App\Models\AcademicYear;
+use App\Models\Enrollment;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Cierre académico de un año: resultados de las matrículas y su resumen.
+ * Nunca toca cargos, pagos, recibos ni tarifas.
+ */
+class AcademicYearClosing
+{
+    public const CLOSED_MESSAGE = 'Los resultados de este año están cerrados.';
+
+    /**
+     * Años académicos del más reciente al más antiguo, con cuántas matrículas
+     * tienen, cuántas siguen sin resultado y si sus resultados están cerrados.
+     *
+     * @return Collection<int, array{year: AcademicYear, total: int, pending: int, recorded: int, closed: bool}>
+     */
+    public function years(): Collection
+    {
+        $enrolled = EnrollmentStatus::Enrolled->value;
+
+        $counts = DB::table('enrollments')
+            ->selectRaw("academic_year_id, COUNT(*) AS total, COALESCE(SUM(status = '{$enrolled}' AND academic_result IS NULL), 0) AS pending, COALESCE(SUM(academic_result IS NOT NULL), 0) AS recorded")
+            ->groupBy('academic_year_id')
+            ->get()
+            ->keyBy('academic_year_id');
+
+        return AcademicYear::query()->orderByDesc('year')->get()->map(fn (AcademicYear $year): array => [
+            'year' => $year,
+            'total' => (int) ($counts[$year->id]->total ?? 0),
+            'pending' => (int) ($counts[$year->id]->pending ?? 0),
+            'recorded' => (int) ($counts[$year->id]->recorded ?? 0),
+            'closed' => $year->resultsAreClosed(),
+        ]);
+    }
+
+    /**
+     * Matrículas del año con lo necesario para mostrarlas, ordenadas por grado,
+     * sección y apellidos.
+     *
+     * @return EloquentCollection<int, Enrollment>
+     */
+    public function enrollments(AcademicYear $year, ?int $gradeId = null, ?int $sectionId = null): EloquentCollection
+    {
+        return Enrollment::query()
+            ->select('enrollments.*')
+            ->join('students', 'students.id', '=', 'enrollments.student_id')
+            ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->leftJoin('sections', 'sections.id', '=', 'enrollments.section_id')
+            ->where('enrollments.academic_year_id', $year->id)
+            ->when($gradeId !== null, fn ($query) => $query->where('enrollments.grade_id', $gradeId))
+            ->when($sectionId !== null, fn ($query) => $query->where('enrollments.section_id', $sectionId))
+            ->with(['student', 'grade', 'career', 'section'])
+            ->orderBy('grades.sort_order')
+            ->orderBy('grades.name')
+            ->orderByRaw('sections.name IS NULL')
+            ->orderBy('sections.name')
+            ->orderBy('students.last_names')
+            ->orderBy('students.first_names')
+            ->orderBy('enrollments.id')
+            ->get();
+    }
+
+    /**
+     * Totales del año y por grado (solo grados con matrículas):
+     * aprobados que avanzan (grado con siguiente), egresados (grado final),
+     * aprobados en grado sin regla, reprobados, retirados, pendientes
+     * (matriculados sin resultado) y total.
+     *
+     * @return array{totals: array<string, int>, grades: list<array<string, int|string>>}
+     */
+    public function summary(AcademicYear $year): array
+    {
+        $enrolled = EnrollmentStatus::Enrolled->value;
+        $withdrawn = EnrollmentStatus::Withdrawn->value;
+        $approved = AcademicResult::Approved->value;
+        $failed = AcademicResult::Failed->value;
+
+        $rows = DB::table('enrollments')
+            ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->where('enrollments.academic_year_id', $year->id)
+            ->groupBy('grades.id', 'grades.name', 'grades.sort_order')
+            ->orderBy('grades.sort_order')
+            ->orderBy('grades.name')
+            ->orderBy('grades.id')
+            ->selectRaw("grades.id, grades.name,
+                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND grades.next_grade_id IS NOT NULL), 0) AS advancing,
+                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND grades.is_final = 1), 0) AS graduated,
+                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND grades.next_grade_id IS NULL AND grades.is_final = 0), 0) AS approved_without_rule,
+                COALESCE(SUM(enrollments.academic_result = '{$failed}'), 0) AS failed,
+                COALESCE(SUM(enrollments.status = '{$withdrawn}'), 0) AS withdrawn,
+                COALESCE(SUM(enrollments.status = '{$enrolled}' AND enrollments.academic_result IS NULL), 0) AS pending,
+                COUNT(*) AS total")
+            ->get();
+
+        $keys = ['advancing', 'graduated', 'approved_without_rule', 'failed', 'withdrawn', 'pending', 'total'];
+        $totals = array_fill_keys($keys, 0);
+        $grades = [];
+
+        foreach ($rows as $row) {
+            $grade = ['id' => (int) $row->id, 'name' => $row->name];
+
+            foreach ($keys as $key) {
+                $grade[$key] = (int) $row->{$key};
+                $totals[$key] += $grade[$key];
+            }
+
+            $grades[] = $grade;
+        }
+
+        return ['totals' => $totals, 'grades' => $grades];
+    }
+
+    /**
+     * Guarda un lote de resultados en una transacción. Solo actualiza las
+     * matrículas cuyo resultado u observación cambió; al volver a «Pendiente»
+     * limpia resultado, fecha, autor y observación.
+     *
+     * @param  array<int|string, array{result?: ?string, notes?: ?string}>  $results  Por id de matrícula.
+     * @return int Cuántas matrículas se actualizaron.
+     *
+     * @throws ValidationException Si el año está cerrado o una matrícula no es de este año o no está matriculada.
+     */
+    public function recordResults(AcademicYear $year, array $results, User $user): int
+    {
+        return DB::transaction(function () use ($year, $results, $user): int {
+            $lockedYear = AcademicYear::query()->lockForUpdate()->findOrFail($year->getKey());
+
+            if ($lockedYear->resultsAreClosed()) {
+                throw ValidationException::withMessages(['results' => self::CLOSED_MESSAGE]);
+            }
+
+            $enrollments = Enrollment::query()
+                ->where('academic_year_id', $year->getKey())
+                ->whereIn('id', array_map('intval', array_keys($results)))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $saved = 0;
+
+            foreach ($results as $id => $row) {
+                $enrollment = $enrollments->get((int) $id);
+
+                if ($enrollment === null || ! $enrollment->isEnrolled()) {
+                    throw ValidationException::withMessages(['results' => 'La matrícula '.$id.' no pertenece a este año o no está matriculada.']);
+                }
+
+                $result = filled($row['result'] ?? null) ? AcademicResult::from($row['result']) : null;
+                $notes = filled($row['notes'] ?? null) ? trim((string) $row['notes']) : null;
+
+                if ($result === null && $notes !== null) {
+                    throw ValidationException::withMessages(['results' => 'No se puede guardar una observación sin resultado (matrícula '.$id.').']);
+                }
+
+                if ($enrollment->academic_result === $result && $enrollment->result_notes === $notes) {
+                    continue;
+                }
+
+                $enrollment->forceFill([
+                    'academic_result' => $result,
+                    'result_recorded_at' => $result === null ? null : now(),
+                    'result_recorded_by' => $result === null ? null : $user->getKey(),
+                    'result_notes' => $notes,
+                ])->save();
+
+                $saved++;
+            }
+
+            return $saved;
+        });
+    }
+}
