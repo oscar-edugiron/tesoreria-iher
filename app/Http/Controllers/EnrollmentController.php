@@ -9,6 +9,7 @@ use App\Http\Requests\WithdrawEnrollmentRequest;
 use App\Models\AcademicYear;
 use App\Models\Career;
 use App\Models\Enrollment;
+use App\Models\EnrollmentProposal;
 use App\Models\Grade;
 use App\Models\Section;
 use App\Models\Shift;
@@ -62,6 +63,8 @@ class EnrollmentController extends Controller
                 }
 
                 $data = $this->enrollmentData($request);
+
+                $this->rejectChangesTiedToTransition($locked, $data);
 
                 if ($this->changesBilledFields($locked, $data) && $locked->charges()->notVoided()->exists()) {
                     throw ValidationException::withMessages(['academic_year_id' => 'No se puede cambiar el año, el grado ni la carrera de una matrícula que ya tiene cargos. Anule primero sus cargos.']);
@@ -161,6 +164,37 @@ class EnrollmentController extends Controller
         return $toId($data['academic_year_id'] ?? null) !== $enrollment->academic_year_id
             || $toId($data['grade_id'] ?? null) !== $enrollment->grade_id
             || $toId($data['career_id'] ?? null) !== $enrollment->career_id;
+    }
+
+    /**
+     * El año y el grado de una matrícula con resultado académico, o ligada a
+     * una propuesta de transición como origen o como matrícula creada, no se
+     * cambian: el resultado y la propuesta dependen de ellos.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function rejectChangesTiedToTransition(Enrollment $enrollment, array $data): void
+    {
+        $changed = array_values(array_filter(
+            ['academic_year_id', 'grade_id'],
+            fn (string $field): bool => (int) ($data[$field] ?? 0) !== $enrollment->getAttribute($field),
+        ));
+
+        if ($changed === []) {
+            return;
+        }
+
+        $tied = $enrollment->academic_result !== null
+            || EnrollmentProposal::query()
+                ->where('source_enrollment_id', $enrollment->getKey())
+                ->orWhere('created_enrollment_id', $enrollment->getKey())
+                ->exists();
+
+        if ($tied) {
+            throw ValidationException::withMessages(array_fill_keys($changed, 'No se puede cambiar el año o el grado de una matrícula con resultado académico o con propuestas de transición.'));
+        }
     }
 
     /**

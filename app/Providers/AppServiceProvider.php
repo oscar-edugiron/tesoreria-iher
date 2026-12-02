@@ -26,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Los identificadores de la URL son enteros de hasta 18 dígitos: sin
         // esto MySQL convertiría «1abc» en 1 y un número enorme desbordaría.
-        foreach (['student', 'enrollment', 'charge', 'receipt', 'fee', 'chargeConcept', 'academicYear', 'user'] as $parameter) {
+        foreach (['student', 'enrollment', 'charge', 'receipt', 'fee', 'chargeConcept', 'academicYear', 'user', 'proposal'] as $parameter) {
             Route::pattern($parameter, '[0-9]{1,18}');
         }
 

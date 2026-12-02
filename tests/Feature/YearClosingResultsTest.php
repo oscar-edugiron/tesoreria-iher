@@ -311,11 +311,11 @@ class YearClosingResultsTest extends TestCase
         $b = $this->enroll($year, $grade);
         $c = $this->enroll($year, $grade);
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([
             $a->id => ['result' => 'Aprobado', 'notes' => 'Materias pendientes'],
             $b->id => ['result' => 'Reprobado', 'notes' => ''],
             $c->id => ['result' => '', 'notes' => ''],
-        ]])->assertRedirect()->assertSessionHas('status', 'Se guardaron 2 resultados.');
+        ]))->assertRedirect()->assertSessionHas('status', 'Se guardaron 2 resultados.');
 
         $a = $a->fresh();
         $this->assertSame(AcademicResult::Approved, $a->academic_result);
@@ -334,7 +334,7 @@ class YearClosingResultsTest extends TestCase
         $year = AcademicYear::factory()->create();
         $a = $this->enroll($year, Grade::factory()->create());
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [$a->id => ['result' => 'Aprobado']]])
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([$a->id => ['result' => 'Aprobado']]))
             ->assertSessionHas('status', 'Se guardó 1 resultado.');
     }
 
@@ -344,7 +344,7 @@ class YearClosingResultsTest extends TestCase
         $year = AcademicYear::factory()->create();
         $a = $this->withResult($this->enroll($year, Grade::factory()->create()), 'Aprobado', null, 'Con materias');
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [$a->id => ['result' => '', 'notes' => '']]])
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([$a->id => ['result' => '', 'notes' => '']]))
             ->assertSessionHas('status', 'Se guardó 1 resultado.');
 
         $a = $a->fresh();
@@ -367,11 +367,11 @@ class YearClosingResultsTest extends TestCase
 
         $this->travel(2)->hours();
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([
             $unchanged->id => ['result' => 'Aprobado', 'notes' => 'Nota'],
             $untouchedPending->id => ['result' => '', 'notes' => ''],
             $changed->id => ['result' => 'Reprobado', 'notes' => ''],
-        ]])->assertSessionHas('status', 'Se guardó 1 resultado.');
+        ]))->assertSessionHas('status', 'Se guardó 1 resultado.');
 
         $this->assertSame($original->id, $unchanged->fresh()->result_recorded_by);
         $this->assertEquals($recordedAt, $unchanged->fresh()->result_recorded_at);
@@ -385,7 +385,7 @@ class YearClosingResultsTest extends TestCase
         $year = AcademicYear::factory()->create();
         $a = $this->withResult($this->enroll($year, Grade::factory()->create()), 'Reprobado', null, 'Antes');
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [$a->id => ['result' => 'Reprobado', 'notes' => 'Después']]])
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([$a->id => ['result' => 'Reprobado', 'notes' => 'Después']]))
             ->assertSessionHas('status', 'Se guardó 1 resultado.');
 
         $this->assertSame('Después', $a->fresh()->result_notes);
@@ -402,10 +402,10 @@ class YearClosingResultsTest extends TestCase
         $withdrawn = $this->enroll($year, $grade, ['status' => EnrollmentStatus::Withdrawn, 'withdrawn_on' => '2026-03-01']);
 
         foreach ([$foreign->id, $withdrawn->id, 999999] as $badId) {
-            $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [
+            $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([
                 $valid->id => ['result' => 'Aprobado'],
                 $badId => ['result' => 'Aprobado'],
-            ]])->assertSessionHasErrors('results');
+            ]))->assertSessionHasErrors('results');
         }
 
         $this->assertNull($valid->fresh()->academic_result);
@@ -419,9 +419,9 @@ class YearClosingResultsTest extends TestCase
         $year = AcademicYear::factory()->create();
         $a = $this->enroll($year, Grade::factory()->create());
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [$a->id => ['result' => 'Excelente']]])
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([$a->id => ['result' => 'Excelente']]))
             ->assertSessionHasErrors("results.{$a->id}.result");
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [$a->id => ['result' => 'Aprobado', 'notes' => str_repeat('a', 256)]]])
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([$a->id => ['result' => 'Aprobado', 'notes' => str_repeat('a', 256)]]))
             ->assertSessionHasErrors("results.{$a->id}.notes");
         $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", [])
             ->assertSessionHasErrors('results');
@@ -439,10 +439,10 @@ class YearClosingResultsTest extends TestCase
         $a = $this->enroll($year, $grade);
         $b = $this->enroll($year, $grade);
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([
             $a->id => ['result' => 'Aprobado'],
             $b->id => ['result' => '', 'notes' => 'Sin resultado'],
-        ]])->assertSessionHasErrors("results.{$b->id}.notes");
+        ]))->assertSessionHasErrors("results.{$b->id}.notes");
 
         $this->assertStringContainsString('resultado', session('errors')->first("results.{$b->id}.notes"));
         $this->assertNull($a->fresh()->academic_result);
@@ -456,7 +456,7 @@ class YearClosingResultsTest extends TestCase
         $a = $this->enroll($year, Grade::factory()->create());
         $this->closeYear($year);
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", ['results' => [$a->id => ['result' => 'Aprobado']]])
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", $this->resultsPayload([$a->id => ['result' => 'Aprobado']]))
             ->assertSessionHasErrors(['results' => 'Los resultados de este año están cerrados.']);
         $this->assertNull($a->fresh()->academic_result);
 
@@ -563,12 +563,12 @@ class YearClosingResultsTest extends TestCase
         $this->assertNotEmpty($before[0]);
         $this->assertCount(1, $before[1]);
 
-        $this->actingAs($admin)->put("/cierre-de-ano/{$scenario['year']->id}/resultados", ['results' => [
+        $this->actingAs($admin)->put("/cierre-de-ano/{$scenario['year']->id}/resultados", $this->resultsPayload([
             $scenario['enrollment']->id => ['result' => 'Reprobado', 'notes' => 'Debe materias'],
-        ]])->assertSessionHas('status');
-        $this->actingAs($admin)->put("/cierre-de-ano/{$scenario['year']->id}/resultados", ['results' => [
+        ]))->assertSessionHas('status');
+        $this->actingAs($admin)->put("/cierre-de-ano/{$scenario['year']->id}/resultados", $this->resultsPayload([
             $scenario['enrollment']->id => ['result' => '', 'notes' => ''],
-        ]])->assertSessionHas('status');
+        ]))->assertSessionHas('status');
 
         $this->assertEquals($before, $snapshot());
         $this->assertSame(0, DB::table('charges')->where('voided_at', '!=', null)->count());
@@ -674,5 +674,83 @@ class YearClosingResultsTest extends TestCase
             $this->actingAs($admin)->get("/cierre-de-ano/{$id}/resumen")->assertNotFound();
             $this->actingAs($admin)->put("/cierre-de-ano/{$id}/resultados", ['results' => []])->assertNotFound();
         }
+    }
+
+    // --- Paginación e integridad del lote ---------------------------------------------
+
+    public function test_the_results_page_paginates_by_one_hundred_keeping_filters_and_order(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create();
+        $grade = Grade::factory()->create();
+        $otherGrade = Grade::factory()->create();
+        $this->enroll($year, $otherGrade);
+
+        for ($i = 0; $i < 105; $i++) {
+            $this->enroll($year, $grade, ['student_id' => Student::factory()->create(['last_names' => sprintf('Apellido %03d', $i)])->id]);
+        }
+
+        $first = $this->actingAs($admin)->get("/cierre-de-ano/{$year->id}/resultados?grade_id={$grade->id}")->assertOk();
+        $this->assertSame(100, substr_count($first->getContent(), '[result]'));
+        $first->assertSee('name="row_count" value="100"', false)
+            ->assertSee('Apellido 000')->assertSee('Apellido 099')->assertDontSee('Apellido 100')
+            ->assertSee('Página 1 de 2')
+            ->assertSee("grade_id={$grade->id}&amp;page=2", false);
+
+        $second = $this->actingAs($admin)->get("/cierre-de-ano/{$year->id}/resultados?grade_id={$grade->id}&page=2")->assertOk();
+        $this->assertSame(5, substr_count($second->getContent(), '[result]'));
+        $second->assertSee('name="row_count" value="5"', false)
+            ->assertSee('Apellido 100')->assertSee('Apellido 104')->assertDontSee('Apellido 099')
+            ->assertSee('Página 2 de 2');
+    }
+
+    public function test_row_count_only_counts_the_editable_rows_of_the_page(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create();
+        $grade = Grade::factory()->create();
+        $this->enroll($year, $grade);
+        $this->enroll($year, $grade, ['status' => EnrollmentStatus::Withdrawn, 'withdrawn_on' => '2026-03-01']);
+
+        $this->actingAs($admin)->get("/cierre-de-ano/{$year->id}/resultados")->assertOk()
+            ->assertSee('name="row_count" value="1"', false);
+    }
+
+    public function test_a_batch_with_fewer_rows_than_row_count_is_rejected_without_saving(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create();
+        $grade = Grade::factory()->create();
+        $a = $this->enroll($year, $grade);
+        $b = $this->enroll($year, $grade);
+        $message = 'No se recibieron todos los resultados del formulario. Vuelva a intentarlo con menos filas.';
+
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", [
+            'results' => [$a->id => ['result' => 'Aprobado']],
+            'row_count' => 2,
+        ])->assertSessionHasErrors(['results' => $message]);
+
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", [
+            'results' => [$a->id => ['result' => 'Aprobado'], $b->id => ['result' => 'Aprobado']],
+        ])->assertSessionHasErrors(['results' => $message]);
+
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados", [
+            'results' => [$a->id => ['result' => 'Aprobado'], $b->id => ['result' => 'Aprobado']],
+            'row_count' => 'abc',
+        ])->assertSessionHasErrors(['results' => $message]);
+
+        $this->assertNull($a->fresh()->academic_result);
+        $this->assertNull($b->fresh()->academic_result);
+    }
+
+    public function test_saving_returns_to_the_same_page_and_filters(): void
+    {
+        $admin = $this->administrator();
+        $year = AcademicYear::factory()->create();
+        $grade = Grade::factory()->create();
+        $a = $this->enroll($year, $grade);
+
+        $this->actingAs($admin)->put("/cierre-de-ano/{$year->id}/resultados?grade_id={$grade->id}&page=2", $this->resultsPayload([$a->id => ['result' => 'Aprobado']]))
+            ->assertRedirect("/cierre-de-ano/{$year->id}/resultados?grade_id={$grade->id}&page=2");
     }
 }

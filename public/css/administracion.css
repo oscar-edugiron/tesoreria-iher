@@ -2007,3 +2007,47 @@ td.celda-acciones .boton-pequeno {
     color: var(--texto-suave);
     font-size: 0.85rem;
 }
+
+/* Propuestas de matrícula del año siguiente. */
+.tabla-propuestas input[type="checkbox"] {
+    width: auto;
+}
+
+.tabla-propuestas td small {
+    color: var(--texto-suave);
+}
+
+.tabla-propuestas .celda-acciones form {
+    display: inline;
+}
+
+.confirmacion-lote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.confirmacion-lote label {
+    margin-bottom: 0;
+}
+
+.confirmacion-lote input,
+.confirmacion-lote button {
+    width: auto;
+}
+
+.resultado-lote ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+}
+
+/* Acciones de cada año en Cierre de año: botones pequeños que bajan de línea si no caben. */
+td.celda-acciones-cierre {
+    min-width: 22rem;
+}
+
+td.celda-acciones-cierre .boton-pequeno {
+    margin: 0.15rem 0.35rem 0.15rem 0;
+}

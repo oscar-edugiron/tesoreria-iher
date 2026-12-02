@@ -19,6 +19,17 @@ use Spatie\Permission\Models\Permission;
  */
 trait BillingScenario
 {
+    /**
+     * Cuerpo del formulario de resultados: las filas y su cantidad (`row_count`).
+     *
+     * @param  array<int|string, array<string, string>>  $results
+     * @return array{results: array<int|string, array<string, string>>, row_count: int}
+     */
+    private function resultsPayload(array $results): array
+    {
+        return ['results' => $results, 'row_count' => count($results)];
+    }
+
     private function administrator(): User
     {
         $this->seed(RolesAndPermissionsSeeder::class);

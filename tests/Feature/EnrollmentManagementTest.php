@@ -6,6 +6,7 @@ use App\Enums\EnrollmentStatus;
 use App\Models\AcademicYear;
 use App\Models\Career;
 use App\Models\Enrollment;
+use App\Models\EnrollmentProposal;
 use App\Models\Grade;
 use App\Models\Section;
 use App\Models\Shift;
@@ -902,5 +903,72 @@ class EnrollmentManagementTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ];
+    }
+
+    // --- Matrículas con resultado o propuestas de transición --------------------------
+
+    private const LOCKED_MESSAGE = 'No se puede cambiar el año o el grado de una matrícula con resultado académico o con propuestas de transición.';
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function sameFields(Enrollment $enrollment, array $overrides = []): array
+    {
+        return array_merge([
+            'academic_year_id' => $enrollment->academic_year_id,
+            'grade_id' => $enrollment->grade_id,
+            'career_id' => $enrollment->career_id,
+            'shift_id' => $enrollment->shift_id,
+            'section_id' => $enrollment->section_id,
+            'enrolled_on' => $enrollment->enrolled_on->toDateString(),
+        ], $overrides);
+    }
+
+    public function test_year_and_grade_cannot_change_when_the_enrollment_has_an_academic_result(): void
+    {
+        $admin = $this->administrator();
+        $enrollment = Enrollment::factory()->create();
+        DB::table('enrollments')->where('id', $enrollment->id)->update(['academic_result' => 'Aprobado', 'result_recorded_at' => now(), 'result_recorded_by' => $admin->id]);
+        $enrollment = $enrollment->fresh();
+
+        $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameFields($enrollment, ['grade_id' => Grade::factory()->create()->id]))
+            ->assertSessionHasErrors(['grade_id' => self::LOCKED_MESSAGE]);
+        $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameFields($enrollment, ['academic_year_id' => AcademicYear::factory()->create()->id]))
+            ->assertSessionHasErrors(['academic_year_id' => self::LOCKED_MESSAGE]);
+
+        $this->assertSame($enrollment->grade_id, $enrollment->fresh()->grade_id);
+        $this->assertSame($enrollment->academic_year_id, $enrollment->fresh()->academic_year_id);
+
+        $shift = Shift::factory()->create();
+        $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameFields($enrollment, ['shift_id' => $shift->id]))->assertSessionHasNoErrors();
+        $this->assertSame($shift->id, $enrollment->fresh()->shift_id);
+    }
+
+    public function test_year_and_grade_cannot_change_when_the_enrollment_is_the_source_of_a_proposal(): void
+    {
+        $admin = $this->administrator();
+        $enrollment = Enrollment::factory()->create();
+        EnrollmentProposal::factory()->create(['source_enrollment_id' => $enrollment->id]);
+
+        $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameFields($enrollment, ['grade_id' => Grade::factory()->create()->id]))
+            ->assertSessionHasErrors(['grade_id' => self::LOCKED_MESSAGE]);
+        $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameFields($enrollment, ['academic_year_id' => AcademicYear::factory()->create()->id]))
+            ->assertSessionHasErrors(['academic_year_id' => self::LOCKED_MESSAGE]);
+        $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameFields($enrollment, ['enrolled_on' => '2026-01-20']))->assertSessionHasNoErrors();
+    }
+
+    public function test_year_and_grade_cannot_change_when_the_enrollment_was_created_by_a_proposal(): void
+    {
+        $admin = $this->administrator();
+        $created = Enrollment::factory()->create();
+        $proposal = EnrollmentProposal::factory()->confirmed()->create();
+        $proposal->forceFill(['created_enrollment_id' => $created->id])->save();
+
+        $this->actingAs($admin)->put(route('enrollments.update', $created), $this->sameFields($created, ['grade_id' => Grade::factory()->create()->id]))
+            ->assertSessionHasErrors(['grade_id' => self::LOCKED_MESSAGE]);
+        $this->actingAs($admin)->put(route('enrollments.update', $created), $this->sameFields($created, ['academic_year_id' => AcademicYear::factory()->create()->id]))
+            ->assertSessionHasErrors(['academic_year_id' => self::LOCKED_MESSAGE]);
+        $this->actingAs($admin)->put(route('enrollments.update', $created), $this->sameFields($created, ['section_id' => null]))->assertSessionHasNoErrors();
     }
 }

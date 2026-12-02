@@ -107,9 +107,10 @@
                     @if ($enrollments->isEmpty())
                         <p class="grafico-vacio">No hay matrículas con estos filtros.</p>
                     @else
-                        <form method="POST" action="{{ route('year-closing.results.update', array_filter(['academicYear' => $year, 'grade_id' => $filters['grade'], 'section_id' => $filters['section']])) }}">
+                        <form method="POST" action="{{ route('year-closing.results.update', array_filter(['academicYear' => $year, 'grade_id' => $filters['grade'], 'section_id' => $filters['section'], 'page' => $enrollments->currentPage() > 1 ? $enrollments->currentPage() : null])) }}">
                             @csrf
                             @method('PUT')
+                            <input type="hidden" name="row_count" value="{{ $closed ? 0 : $enrollments->filter(fn ($row) => $row->isEnrolled())->count() }}">
                             <div class="tabla-contenedor">
                                 <table class="tabla-resultados">
                                     <thead>
@@ -162,6 +163,18 @@
                                 </div>
                             @endunless
                         </form>
+                        <div class="paginacion">
+                            <p>{{ $enrollments->total() }} matrículas</p>
+                            <nav aria-label="Paginación">
+                                @if ($enrollments->previousPageUrl())
+                                    <a href="{{ $enrollments->previousPageUrl() }}">Anterior</a>
+                                @endif
+                                <span>Página {{ $enrollments->currentPage() }} de {{ $enrollments->lastPage() }}</span>
+                                @if ($enrollments->nextPageUrl())
+                                    <a href="{{ $enrollments->nextPageUrl() }}">Siguiente</a>
+                                @endif
+                            </nav>
+                        </div>
                     @endif
                 </section>
             </main>

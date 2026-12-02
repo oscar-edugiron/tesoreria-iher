@@ -7,6 +7,7 @@ use App\Http\Controllers\ChargeConceptController;
 use App\Http\Controllers\ChargeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentController;
+use App\Http\Controllers\EnrollmentTransitionController;
 use App\Http\Controllers\FeeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ReceiptController;
@@ -107,4 +108,20 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/cierre-de-ano/{academicYear}/resultados', [YearClosingController::class, 'results'])->middleware('can:academic-results.manage')->name('year-closing.results');
     Route::put('/cierre-de-ano/{academicYear}/resultados', [YearClosingController::class, 'updateResults'])->middleware('can:academic-results.manage')->name('year-closing.results.update');
     Route::get('/cierre-de-ano/{academicYear}/resumen', [YearClosingController::class, 'summary'])->middleware('can:academic-results.manage')->name('year-closing.summary');
+    Route::get('/cierre-de-ano/{academicYear}/cerrar', [YearClosingController::class, 'closeForm'])->middleware('can:academic-results.manage')->name('year-closing.close.form');
+    Route::post('/cierre-de-ano/{academicYear}/cerrar', [YearClosingController::class, 'close'])->middleware('can:academic-results.manage')->name('year-closing.close');
+    Route::get('/cierre-de-ano/{academicYear}/reabrir', [YearClosingController::class, 'reopenForm'])->middleware('can:academic-results.manage')->name('year-closing.reopen.form');
+    Route::post('/cierre-de-ano/{academicYear}/reabrir', [YearClosingController::class, 'reopen'])->middleware('can:academic-results.manage')->name('year-closing.reopen');
+    Route::get('/cierre-de-ano/{academicYear}/preparar', [EnrollmentTransitionController::class, 'prepareForm'])->middleware('can:enrollment-transition.prepare')->name('year-closing.prepare.form');
+    Route::post('/cierre-de-ano/{academicYear}/preparar', [EnrollmentTransitionController::class, 'prepare'])->middleware('can:enrollment-transition.prepare')->name('year-closing.prepare');
+    // El listado admite prepare o confirm: el permiso se comprueba en el controlador.
+    Route::get('/cierre-de-ano/{academicYear}/propuestas', [EnrollmentTransitionController::class, 'proposals'])->name('year-closing.proposals');
+    Route::get('/cierre-de-ano/{academicYear}/propuestas/crear', [EnrollmentTransitionController::class, 'createForm'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.create');
+    Route::post('/cierre-de-ano/{academicYear}/propuestas', [EnrollmentTransitionController::class, 'store'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.store');
+    Route::post('/cierre-de-ano/{academicYear}/propuestas/confirmar', [EnrollmentTransitionController::class, 'confirmBatch'])->middleware('can:enrollment-transition.confirm')->name('year-closing.proposals.confirm');
+    Route::get('/cierre-de-ano/{academicYear}/propuestas/{proposal}/editar', [EnrollmentTransitionController::class, 'edit'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.edit');
+    Route::put('/cierre-de-ano/{academicYear}/propuestas/{proposal}', [EnrollmentTransitionController::class, 'update'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.update');
+    Route::patch('/cierre-de-ano/{academicYear}/propuestas/{proposal}/descartar', [EnrollmentTransitionController::class, 'discard'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.discard');
+    Route::patch('/cierre-de-ano/{academicYear}/propuestas/{proposal}/restaurar', [EnrollmentTransitionController::class, 'restore'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.restore');
+    Route::post('/cierre-de-ano/{academicYear}/propuestas/{proposal}/confirmar', [EnrollmentTransitionController::class, 'confirmOne'])->middleware('can:enrollment-transition.confirm')->name('year-closing.proposals.confirm-one');
 });

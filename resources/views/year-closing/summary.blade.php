@@ -141,6 +141,12 @@
                 </section>
                 <div class="acciones">
                     <a class="boton boton-secundario" href="{{ route('year-closing.results', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
+                    @can('enrollment-transition.prepare')
+                        <a class="boton boton-secundario" href="{{ route('year-closing.prepare.form', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Preparar propuestas</a>
+                    @endcan
+                    @canany(['enrollment-transition.prepare', 'enrollment-transition.confirm'])
+                        <a class="boton boton-secundario" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Propuestas</a>
+                    @endcanany
                 </div>
             </main>
         </div>

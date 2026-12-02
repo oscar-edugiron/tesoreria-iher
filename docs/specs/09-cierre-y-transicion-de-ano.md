@@ -1,6 +1,6 @@
 # Cierre del año académico y transición al siguiente
 
-> **Estado: DISEÑO APROBADO, IMPLEMENTACIÓN PROVISIONAL.** El responsable del proyecto aprobó el diseño el 2 de diciembre de 2026. Las preguntas D1–D9 siguen sin respuesta de la directora: se implementa según la sección «Supuestos provisionales».
+> **Estado: DISEÑO APROBADO, IMPLEMENTACIÓN PROVISIONAL.** El responsable del proyecto aprobó el diseño el 2 de diciembre de 2026. Las preguntas D1–D10 siguen sin respuesta de la directora: se implementa según la sección «Supuestos provisionales».
 
 ## Objetivo y alcance
 
@@ -75,6 +75,7 @@ Reabrir guarda la última reapertura: `results_reopened_at`, `results_reopened_b
 | `status` | `Propuesta`, `Confirmada` o `Descartada` | |
 | `created_enrollment_id` | FK a `enrollments`, opcional, único | Matrícula creada o ya existente que se enlazó. |
 | `notes` | texto (255), opcional | |
+| `manually_set` | booleano, por omisión falso | Verdadero si la propuesta se creó o se corrigió a mano. |
 | `created_by`, `updated_by`, `confirmed_by` | FK a `users` | |
 | `confirmed_at` | fecha y hora, opcional | |
 | marcas de tiempo | | |
@@ -138,6 +139,7 @@ Solo el Administrador los recibe por ahora. La configuración del grado siguient
 | D7 | Las matrículas creadas llevan la fecha de confirmación, editable al confirmar. |
 | D8 | Al avanzar se conservan la carrera, la jornada y la sección; se corrigen en la propuesta. |
 | D9 | Un grado por estudiante y año (ya lo exige la matrícula única por año). |
+| D10 | Sí, se permite confirmar hacia un año académico desactivado. |
 
 ## Preguntas para la directora
 
@@ -150,6 +152,17 @@ Solo el Administrador los recibe por ahora. La configuración del grado siguient
 - **D7.** ¿Qué fecha de matrícula llevan las matrículas del año nuevo?
 - **D8.** ¿Un estudiante conserva su jornada y sección al avanzar?
 - **D9.** ¿Hay estudiantes que adelanten más de un grado en un año?
+- **D10.** ¿Se puede confirmar hacia un año académico desactivado?
+
+## Decisiones de implementación
+
+- **Paginación de resultados.** La tabla de resultados se pagina de 100 en 100 matrículas conservando los filtros de grado y sección, en el orden grado, sección y apellidos. PHP descarta en silencio las variables que pasan de `max_input_vars` (1000 por omisión; cada fila envía dos), de modo que un formulario sin paginar perdería filas sin avisar. El formulario envía además `row_count`, el número de matrículas «Matriculado» editables de la página; si `row_count` falta o no coincide con las filas recibidas, se rechaza todo el lote con «No se recibieron todos los resultados del formulario. Vuelva a intentarlo con menos filas.» y no se guarda nada.
+- **Listado de propuestas.** También se pagina de 100 en 100 con sus filtros. El saldo informativo de años anteriores solo consulta los cargos de los estudiantes de la página, y las casillas de confirmación por lote actúan sobre la página visible.
+- **Propuesta desactualizada.** Al confirmar, dentro de la transacción y con la propuesta y la matrícula de origen bloqueadas, se comprueba que el origen siga respaldándola. En las propuestas automáticas falla sin crear nada si el origen está «Retirado», si ya no tiene resultado o si el resultado actual no corresponde al grado propuesto (Aprobado: el grado siguiente configurado; Reprobado: el mismo grado). Las propuestas creadas o corregidas a mano (`manually_set`) no se comparan con el origen, porque son una decisión deliberada que puede apartarse de la regla; por ejemplo, un estudiante retirado que regresa al año siguiente. Guardar una edición marca la propuesta como hecha a mano.
+- **Propuesta manual.** Admite cualquier matrícula del año de origen que no tenga propuesta, esté matriculada, retirada o sin resultado.
+- **Año destino.** Confirmar no exige que el año destino esté activo (pregunta D10, con el supuesto «Sí, se permite»).
+- **Concurrencia.** Ante un interbloqueo al confirmar, esa propuesta se reintenta hasta 3 veces; si persiste, se cuenta como fallida con «Conflicto de concurrencia; intente de nuevo.» y el lote continúa.
+- **Origen y resultado inmutables.** No se puede cambiar el año ni el grado de una matrícula con resultado académico, o que sea origen o resultado de una propuesta.
 
 ## Criterios de aceptación
 

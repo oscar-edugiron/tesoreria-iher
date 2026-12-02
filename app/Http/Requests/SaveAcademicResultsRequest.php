@@ -70,6 +70,14 @@ class SaveAcademicResultsRequest extends FormRequest
             }
 
             $results = $this->input('results');
+            $rowCount = $this->input('row_count');
+
+            if (! is_string($rowCount) && ! is_int($rowCount) || ! preg_match('/^[0-9]{1,9}$/', (string) $rowCount) || (int) $rowCount !== count($results)) {
+                $validator->errors()->add('results', 'No se recibieron todos los resultados del formulario. Vuelva a intentarlo con menos filas.');
+
+                return;
+            }
+
             $ids = [];
 
             foreach (array_keys($results) as $key) {

@@ -7,7 +7,7 @@ use App\Enums\EnrollmentStatus;
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  */
 class AcademicYearClosing
 {
+    public const PAGE_SIZE = 100;
+
     public const CLOSED_MESSAGE = 'Los resultados de este año están cerrados.';
 
     /**
@@ -47,11 +49,11 @@ class AcademicYearClosing
 
     /**
      * Matrículas del año con lo necesario para mostrarlas, ordenadas por grado,
-     * sección y apellidos.
+     * sección y apellidos, de 100 en 100.
      *
-     * @return EloquentCollection<int, Enrollment>
+     * @return LengthAwarePaginator<int, Enrollment>
      */
-    public function enrollments(AcademicYear $year, ?int $gradeId = null, ?int $sectionId = null): EloquentCollection
+    public function enrollments(AcademicYear $year, ?int $gradeId = null, ?int $sectionId = null): LengthAwarePaginator
     {
         return Enrollment::query()
             ->select('enrollments.*')
@@ -69,7 +71,8 @@ class AcademicYearClosing
             ->orderBy('students.last_names')
             ->orderBy('students.first_names')
             ->orderBy('enrollments.id')
-            ->get();
+            ->paginate(self::PAGE_SIZE)
+            ->withQueryString();
     }
 
     /**
@@ -120,6 +123,66 @@ class AcademicYearClosing
         }
 
         return ['totals' => $totals, 'grades' => $grades];
+    }
+
+    /**
+     * Matrículas del año que siguen sin resultado (matriculadas, sin resultado).
+     */
+    public function pendingCount(AcademicYear $year): int
+    {
+        return Enrollment::query()
+            ->where('academic_year_id', $year->getKey())
+            ->where('status', EnrollmentStatus::Enrolled->value)
+            ->whereNull('academic_result')
+            ->count();
+    }
+
+    /**
+     * Cierra los resultados del año, aunque haya pendientes. No toca
+     * propuestas, cobros ni anulaciones.
+     *
+     * @return int Cuántas matrículas seguían sin resultado al cerrar.
+     *
+     * @throws ValidationException Si ya estaba cerrado.
+     */
+    public function close(AcademicYear $year, User $user): int
+    {
+        return DB::transaction(function () use ($year, $user): int {
+            $locked = AcademicYear::query()->lockForUpdate()->findOrFail($year->getKey());
+
+            if ($locked->resultsAreClosed()) {
+                throw ValidationException::withMessages(['year' => self::CLOSED_MESSAGE]);
+            }
+
+            $pending = $this->pendingCount($locked);
+            $locked->forceFill(['results_closed_at' => now(), 'results_closed_by' => $user->getKey()])->save();
+
+            return $pending;
+        });
+    }
+
+    /**
+     * Reabre los resultados del año y guarda quién, cuándo y por qué.
+     *
+     * @throws ValidationException Si el año no estaba cerrado.
+     */
+    public function reopen(AcademicYear $year, string $reason, User $user): void
+    {
+        DB::transaction(function () use ($year, $reason, $user): void {
+            $locked = AcademicYear::query()->lockForUpdate()->findOrFail($year->getKey());
+
+            if (! $locked->resultsAreClosed()) {
+                throw ValidationException::withMessages(['year' => 'Los resultados de este año no están cerrados.']);
+            }
+
+            $locked->forceFill([
+                'results_closed_at' => null,
+                'results_closed_by' => null,
+                'results_reopened_at' => now(),
+                'results_reopened_by' => $user->getKey(),
+                'results_reopen_reason' => $reason,
+            ])->save();
+        });
     }
 
     /**

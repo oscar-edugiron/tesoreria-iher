@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ReopenResultsRequest;
 use App\Http\Requests\SaveAcademicResultsRequest;
 use App\Models\AcademicYear;
 use App\Models\Grade;
@@ -12,9 +13,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Cierre académico de un año: registro de resultados y resumen. Las
- * propuestas de matrícula del año siguiente y el cierre de resultados se
- * añaden en otras etapas.
+ * Cierre académico de un año: registro de resultados, resumen y cierre o
+ * reapertura de los resultados. Las propuestas de matrícula del año siguiente
+ * las atiende EnrollmentTransitionController.
  */
 class YearClosingController extends Controller
 {
@@ -49,6 +50,7 @@ class YearClosingController extends Controller
                 'academicYear' => $academicYear,
                 'grade_id' => $this->idFrom($request, 'grade_id'),
                 'section_id' => $this->idFrom($request, 'section_id'),
+                'page' => $this->idFrom($request, 'page'),
             ]))
             ->with('status', $saved === 1 ? 'Se guardó 1 resultado.' : "Se guardaron {$saved} resultados.");
     }
@@ -56,6 +58,41 @@ class YearClosingController extends Controller
     public function summary(AcademicYear $academicYear): View
     {
         return view('year-closing.summary', ['year' => $academicYear] + $this->closing->summary($academicYear));
+    }
+
+    public function closeForm(AcademicYear $academicYear): View|RedirectResponse
+    {
+        if ($academicYear->resultsAreClosed()) {
+            return redirect()->route('year-closing.index')->withErrors(['year' => AcademicYearClosing::CLOSED_MESSAGE]);
+        }
+
+        return view('year-closing.close', ['year' => $academicYear, 'pending' => $this->closing->pendingCount($academicYear)]);
+    }
+
+    public function close(Request $request, AcademicYear $academicYear): RedirectResponse
+    {
+        $pending = $this->closing->close($academicYear, $request->user());
+
+        return redirect()
+            ->route('year-closing.index')
+            ->with('status', "Resultados del año {$academicYear->year} cerrados."
+                .($pending > 0 ? ($pending === 1 ? ' Quedó 1 matrícula sin resultado.' : " Quedaron {$pending} matrículas sin resultado.") : ''));
+    }
+
+    public function reopenForm(AcademicYear $academicYear): View|RedirectResponse
+    {
+        if (! $academicYear->resultsAreClosed()) {
+            return redirect()->route('year-closing.index')->withErrors(['year' => 'Los resultados de este año no están cerrados.']);
+        }
+
+        return view('year-closing.reopen', ['year' => $academicYear]);
+    }
+
+    public function reopen(ReopenResultsRequest $request, AcademicYear $academicYear): RedirectResponse
+    {
+        $this->closing->reopen($academicYear, $request->validated('reason'), $request->user());
+
+        return redirect()->route('year-closing.index')->with('status', "Resultados del año {$academicYear->year} reabiertos.");
     }
 
     private function idFrom(Request $request, string $key): ?int

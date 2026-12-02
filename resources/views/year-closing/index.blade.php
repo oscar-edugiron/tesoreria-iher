@@ -78,7 +78,7 @@
                 <section class="panel" aria-label="Años académicos">
                     <div class="tabla-contenedor">
                         <table>
-                            <thead><tr><th>Año</th><th>Matrículas</th><th>Con resultado</th><th>Pendientes</th><th>Resultados</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <thead><tr><th>Año</th><th>Matrículas</th><th>Con resultado</th><th>Pendientes</th><th>Resultados</th><th>Acciones</th></tr></thead>
                             <tbody>
                                 @forelse ($years as $row)
                                     <tr>
@@ -87,9 +87,20 @@
                                         <td>{{ $row['recorded'] }}</td>
                                         <td>{{ $row['pending'] }}</td>
                                         <td><span class="insignia {{ $row['closed'] ? 'insignia-gris' : 'insignia-verde' }}">{{ $row['closed'] ? 'Cerrados' : 'Abiertos' }}</span></td>
-                                        <td class="celda-acciones">
-                                            <a class="boton boton-secundario" href="{{ route('year-closing.results', $row['year']) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
-                                            <a class="boton boton-secundario" href="{{ route('year-closing.summary', $row['year']) }}"><span class="icono icono-reportes" aria-hidden="true"></span>Resumen</a>
+                                        <td class="celda-acciones-cierre">
+                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.results', $row['year']) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
+                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.summary', $row['year']) }}"><span class="icono icono-reportes" aria-hidden="true"></span>Resumen</a>
+                                            @can('enrollment-transition.prepare')
+                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.prepare.form', $row['year']) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Preparar propuestas</a>
+                                            @endcan
+                                            @canany(['enrollment-transition.prepare', 'enrollment-transition.confirm'])
+                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.proposals', $row['year']) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Propuestas</a>
+                                            @endcanany
+                                            @if ($row['closed'])
+                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.reopen.form', $row['year']) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Reabrir resultados</a>
+                                            @else
+                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.close.form', $row['year']) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cerrar resultados</a>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
