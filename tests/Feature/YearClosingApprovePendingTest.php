@@ -125,6 +125,32 @@ class YearClosingApprovePendingTest extends TestCase
         $this->assertNull($otherGrade->fresh()->academic_result);
     }
 
+    public function test_without_a_grade_it_approves_the_pending_ones_of_every_grade_of_that_year_only(): void
+    {
+        $year = AcademicYear::factory()->create();
+        $otherYear = AcademicYear::factory()->create();
+        $seventh = Grade::factory()->create();
+        $eighth = Grade::factory()->create();
+        $other = User::factory()->create();
+        $pendingSeventh = $this->enroll($year, $seventh);
+        $pendingEighth = $this->enroll($year, $eighth);
+        $failed = $this->withResult($this->enroll($year, $eighth), 'Reprobado', $other);
+        $withdrawn = $this->enroll($year, $seventh, null, ['status' => 'Retirado', 'withdrawn_on' => '2026-02-10', 'withdrawal_reason' => 'Viaje']);
+        $otherYearPending = $this->enroll($otherYear, $seventh);
+
+        $this->actingAs($this->administrator())
+            ->post($this->url($year), ['confirm' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Se marcaron 2 estudiantes como aprobados.');
+
+        $this->assertSame('Aprobado', $pendingSeventh->fresh()->academic_result?->value);
+        $this->assertSame('Aprobado', $pendingEighth->fresh()->academic_result?->value);
+        $this->assertSame('Reprobado', $failed->fresh()->academic_result?->value);
+        $this->assertSame($other->id, $failed->fresh()->result_recorded_by);
+        $this->assertNull($withdrawn->fresh()->academic_result);
+        $this->assertNull($otherYearPending->fresh()->academic_result);
+    }
+
     public function test_it_reports_a_single_student_in_the_singular(): void
     {
         $year = AcademicYear::factory()->create();
@@ -192,7 +218,7 @@ class YearClosingApprovePendingTest extends TestCase
             ->post($this->url($year), ['grade_id' => 999999, 'confirm' => '1'])
             ->assertSessionHasErrors('grade_id');
         $this->actingAs($admin)
-            ->post($this->url($year), ['confirm' => '1'])
+            ->post($this->url($year), ['grade_id' => 'abc', 'confirm' => '1'])
             ->assertSessionHasErrors('grade_id');
         $this->actingAs($admin)
             ->post($this->url($year), ['grade_id' => $grade->id, 'section_id' => 999999, 'confirm' => '1'])
@@ -213,7 +239,7 @@ class YearClosingApprovePendingTest extends TestCase
         $this->assertNull($enrollment->fresh()->academic_result);
     }
 
-    public function test_the_page_shows_the_panel_with_the_count_only_with_a_grade_filter_and_an_open_year(): void
+    public function test_the_page_shows_the_panel_with_the_count_of_the_filter_only_while_the_year_is_open(): void
     {
         $admin = $this->administrator();
         $other = User::factory()->create();
@@ -238,13 +264,13 @@ class YearClosingApprovePendingTest extends TestCase
         $this->assertStringNotContainsString('sección B', $html);
 
         $html = $this->actingAs($admin)->get("/cierre-de-ano/{$year->id}/resultados")->assertOk()->getContent();
-        $this->assertStringContainsString('Filtre por grado para marcar en bloque a los pendientes.', $html);
-        $this->assertStringNotContainsString('Marcar pendientes como aprobados', $html);
+        $this->assertStringContainsString('Marcar como Aprobado a los 3 estudiantes pendientes de todos los grados del año '.$year->year, $html);
+        $this->assertStringContainsString('Marcar pendientes como aprobados', $html);
+        $this->assertStringNotContainsString('name="grade_id" value', $html);
 
         $this->closeYear($year);
         $html = $this->actingAs($admin)->get("/cierre-de-ano/{$year->id}/resultados?grade_id={$grade->id}")->assertOk()->getContent();
         $this->assertStringNotContainsString('Marcar pendientes como aprobados', $html);
-        $this->assertStringNotContainsString('Filtre por grado para marcar', $html);
         $this->assertStringNotContainsString('No hay estudiantes pendientes en este filtro.', $html);
     }
 

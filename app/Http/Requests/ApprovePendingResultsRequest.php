@@ -8,7 +8,8 @@ use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Marcar como Aprobado a los pendientes de un grado (y sección). El permiso lo
+ * Marcar como Aprobado a los pendientes del año, de un grado o de un grado y
+ * sección. El permiso lo
  * comprueba el middleware de la ruta; el cierre del año se vuelve a comprobar
  * bajo bloqueo en `AcademicYearClosing::approvePending()`.
  */
@@ -25,7 +26,7 @@ class ApprovePendingResultsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'grade_id' => ['required', 'integer', 'exists:grades,id'],
+            'grade_id' => ['nullable', 'integer', 'exists:grades,id'],
             'section_id' => ['nullable', 'integer', 'exists:sections,id'],
             'confirm' => ['accepted'],
         ];
@@ -37,7 +38,6 @@ class ApprovePendingResultsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'grade_id.required' => 'Seleccione el grado.',
             'grade_id.integer' => 'El grado no es válido.',
             'grade_id.exists' => 'El grado seleccionado no existe.',
             'section_id.integer' => 'La sección no es válida.',

@@ -40,7 +40,7 @@ class YearClosingController extends Controller
             'sections' => Section::query()->orderBy('name')->get(['id', 'name']),
             'filters' => ['grade' => $gradeId, 'section' => $sectionId],
             'closed' => $closed,
-            'pendingInFilter' => $gradeId !== null && ! $closed ? $this->closing->pendingCountFor($academicYear, $gradeId, $sectionId) : null,
+            'pendingInFilter' => ! $closed ? $this->closing->pendingCountFor($academicYear, $gradeId, $sectionId) : null,
             'filterGrade' => $gradeId !== null ? Grade::query()->find($gradeId, ['id', 'name']) : null,
             'filterSection' => $sectionId !== null ? Section::query()->find($sectionId, ['id', 'name']) : null,
         ]);
@@ -62,7 +62,7 @@ class YearClosingController extends Controller
 
     public function approvePending(ApprovePendingResultsRequest $request, AcademicYear $academicYear): RedirectResponse
     {
-        $gradeId = (int) $request->validated('grade_id');
+        $gradeId = $request->validated('grade_id') !== null ? (int) $request->validated('grade_id') : null;
         $sectionId = $request->validated('section_id') !== null ? (int) $request->validated('section_id') : null;
         $updated = $this->closing->approvePending($academicYear, $gradeId, $sectionId, $request->user());
 

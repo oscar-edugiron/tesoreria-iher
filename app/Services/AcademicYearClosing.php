@@ -251,14 +251,15 @@ class AcademicYearClosing
      * Matrículas del año, de un grado (y una sección si se indica), que siguen
      * pendientes: matriculadas y sin resultado.
      */
-    public function pendingCountFor(AcademicYear $year, int $gradeId, ?int $sectionId = null): int
+    public function pendingCountFor(AcademicYear $year, ?int $gradeId = null, ?int $sectionId = null): int
     {
         return $this->pendingQuery($year, $gradeId, $sectionId)->count();
     }
 
     /**
-     * Marca como Aprobado, con un solo UPDATE, a las matrículas del año con ese
-     * grado (y sección, si se indica) que siguen matriculadas y sin resultado.
+     * Marca como Aprobado, con un solo UPDATE, a las matrículas del año (de un
+     * grado y una sección, si se indican; si no, de todo el año) que siguen
+     * matriculadas y sin resultado.
      * Nunca toca las que ya tienen resultado ni las retiradas, y no cambia las
      * observaciones.
      *
@@ -266,7 +267,7 @@ class AcademicYearClosing
      *
      * @throws ValidationException Si el año está cerrado.
      */
-    public function approvePending(AcademicYear $year, int $gradeId, ?int $sectionId, User $user): int
+    public function approvePending(AcademicYear $year, ?int $gradeId, ?int $sectionId, User $user): int
     {
         return DB::transaction(function () use ($year, $gradeId, $sectionId, $user): int {
             $lockedYear = AcademicYear::query()->lockForUpdate()->findOrFail($year->getKey());
@@ -286,11 +287,11 @@ class AcademicYearClosing
     /**
      * @return Builder<Enrollment>
      */
-    private function pendingQuery(AcademicYear $year, int $gradeId, ?int $sectionId): Builder
+    private function pendingQuery(AcademicYear $year, ?int $gradeId, ?int $sectionId): Builder
     {
         return Enrollment::query()
             ->where('academic_year_id', $year->getKey())
-            ->where('grade_id', $gradeId)
+            ->when($gradeId !== null, fn (Builder $query) => $query->where('grade_id', $gradeId))
             ->when($sectionId !== null, fn (Builder $query) => $query->where('section_id', $sectionId))
             ->where('status', EnrollmentStatus::Enrolled->value)
             ->whereNull('academic_result');

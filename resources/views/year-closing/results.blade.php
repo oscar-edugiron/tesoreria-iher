@@ -105,18 +105,18 @@
                 </section>
                 @unless ($closed)
                     <section class="panel" aria-label="Aprobar pendientes en bloque">
-                        @if ($filterGrade === null)
-                            <p>Filtre por grado para marcar en bloque a los pendientes.</p>
-                        @elseif ($pendingInFilter === 0)
+                        @if ($pendingInFilter === 0)
                             <p>No hay estudiantes pendientes en este filtro.</p>
                         @else
                             <form method="POST" action="{{ route('year-closing.results.approve-pending', $year) }}">
                                 @csrf
-                                <input type="hidden" name="grade_id" value="{{ $filterGrade->id }}">
+                                @if ($filterGrade !== null)
+                                    <input type="hidden" name="grade_id" value="{{ $filterGrade->id }}">
+                                @endif
                                 @if ($filterSection !== null)
                                     <input type="hidden" name="section_id" value="{{ $filterSection->id }}">
                                 @endif
-                                <p><strong>Marcar como Aprobado a los {{ $pendingInFilter }} estudiantes pendientes de {{ $filterGrade->name }}{{ $filterSection !== null ? ', sección '.$filterSection->name : '' }}</strong></p>
+                                <p><strong>Marcar como Aprobado a los {{ $pendingInFilter }} estudiantes pendientes de {{ $filterGrade !== null ? $filterGrade->name : 'todos los grados del año '.$year->year }}{{ $filterSection !== null ? ', sección '.$filterSection->name : '' }}</strong></p>
                                 <p>Solo cambia a los que siguen pendientes; los que ya tienen resultado y los retirados no se tocan. Después corrija a mano a los reprobados.</p>
                                 <div class="campo casilla">
                                     <input id="confirm_approve_pending" type="checkbox" name="confirm" value="1">
