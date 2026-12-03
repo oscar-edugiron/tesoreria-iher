@@ -107,6 +107,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/cierre-de-ano', [YearClosingController::class, 'index'])->middleware('can:academic-results.manage')->name('year-closing.index');
     Route::get('/cierre-de-ano/{academicYear}/resultados', [YearClosingController::class, 'results'])->middleware('can:academic-results.manage')->name('year-closing.results');
     Route::put('/cierre-de-ano/{academicYear}/resultados', [YearClosingController::class, 'updateResults'])->middleware('can:academic-results.manage')->name('year-closing.results.update');
+    Route::post('/cierre-de-ano/{academicYear}/resultados/aprobar-pendientes', [YearClosingController::class, 'approvePending'])->middleware('can:academic-results.manage')->name('year-closing.results.approve-pending');
     Route::get('/cierre-de-ano/{academicYear}/resumen', [YearClosingController::class, 'summary'])->middleware('can:academic-results.manage')->name('year-closing.summary');
     Route::get('/cierre-de-ano/{academicYear}/cerrar', [YearClosingController::class, 'closeForm'])->middleware('can:academic-results.manage')->name('year-closing.close.form');
     Route::post('/cierre-de-ano/{academicYear}/cerrar', [YearClosingController::class, 'close'])->middleware('can:academic-results.manage')->name('year-closing.close');

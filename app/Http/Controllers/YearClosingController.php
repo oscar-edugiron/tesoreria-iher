@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ApprovePendingResultsRequest;
 use App\Http\Requests\ReopenResultsRequest;
 use App\Http\Requests\SaveAcademicResultsRequest;
 use App\Models\AcademicYear;
@@ -30,6 +31,7 @@ class YearClosingController extends Controller
     {
         $gradeId = $this->idFrom($request, 'grade_id');
         $sectionId = $this->idFrom($request, 'section_id');
+        $closed = $academicYear->resultsAreClosed();
 
         return view('year-closing.results', [
             'year' => $academicYear,
@@ -37,7 +39,10 @@ class YearClosingController extends Controller
             'grades' => Grade::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
             'sections' => Section::query()->orderBy('name')->get(['id', 'name']),
             'filters' => ['grade' => $gradeId, 'section' => $sectionId],
-            'closed' => $academicYear->resultsAreClosed(),
+            'closed' => $closed,
+            'pendingInFilter' => $gradeId !== null && ! $closed ? $this->closing->pendingCountFor($academicYear, $gradeId, $sectionId) : null,
+            'filterGrade' => $gradeId !== null ? Grade::query()->find($gradeId, ['id', 'name']) : null,
+            'filterSection' => $sectionId !== null ? Section::query()->find($sectionId, ['id', 'name']) : null,
         ]);
     }
 
@@ -53,6 +58,21 @@ class YearClosingController extends Controller
                 'page' => $this->idFrom($request, 'page'),
             ]))
             ->with('status', $saved === 1 ? 'Se guardó 1 resultado.' : "Se guardaron {$saved} resultados.");
+    }
+
+    public function approvePending(ApprovePendingResultsRequest $request, AcademicYear $academicYear): RedirectResponse
+    {
+        $gradeId = (int) $request->validated('grade_id');
+        $sectionId = $request->validated('section_id') !== null ? (int) $request->validated('section_id') : null;
+        $updated = $this->closing->approvePending($academicYear, $gradeId, $sectionId, $request->user());
+
+        return redirect()
+            ->route('year-closing.results', array_filter([
+                'academicYear' => $academicYear,
+                'grade_id' => $gradeId,
+                'section_id' => $sectionId,
+            ]))
+            ->with('status', $updated === 1 ? 'Se marcó 1 estudiante como aprobado.' : "Se marcaron {$updated} estudiantes como aprobados.");
     }
 
     public function summary(AcademicYear $academicYear): View
