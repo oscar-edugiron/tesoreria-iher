@@ -2051,3 +2051,9 @@ td.celda-acciones-cierre {
 td.celda-acciones-cierre .boton-pequeno {
     margin: 0.15rem 0.35rem 0.15rem 0;
 }
+
+/* Acciones de las matrículas en la ficha: los botones bajan de línea si no caben. */
+td.celda-botones-envolver {
+    min-width: 13rem;
+    white-space: normal;
+}

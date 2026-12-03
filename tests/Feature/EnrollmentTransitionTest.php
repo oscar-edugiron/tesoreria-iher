@@ -639,9 +639,9 @@ class EnrollmentTransitionTest extends TestCase
         $admin = $this->administrator();
         $proposal = $this->proposed($this->grades['first']);
 
-        $result = app(EnrollmentTransition::class)->confirm([$proposal->id], now()->toDateString(), $admin);
+        $result = app(EnrollmentTransition::class)->confirm([$proposal->id], '2035-02-01', $admin);
 
-        $this->assertSame(['created' => 1, 'linked' => 0, 'skipped' => 0, 'no_continue' => 0, 'failed' => []], $result);
+        $this->assertSame(['created' => 1, 'linked' => 0, 'skipped' => 0, 'no_continue' => 0, 'failed' => [], 'warnings' => []], $result);
     }
 
     // --- Cargos y cobros ----------------------------------------------------------------

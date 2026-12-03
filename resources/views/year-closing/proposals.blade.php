@@ -71,6 +71,11 @@
                 @if (session('status'))
                     <p class="exito" role="status">{{ session('status') }}</p>
                 @endif
+                @if (session('transition_result') && count(session('transition_result')['warnings'] ?? []) > 0)
+                    @foreach (session('transition_result')['warnings'] as $warning)
+                        <p class="aviso" role="status">{{ $warning }}</p>
+                    @endforeach
+                @endif
                 @if ($errors->any())
                     <div class="error" role="alert">
                         @foreach ($errors->all() as $error)

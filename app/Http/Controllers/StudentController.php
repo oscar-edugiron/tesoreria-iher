@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EnrollmentStatus;
 use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\StudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
@@ -49,7 +48,7 @@ class StudentController extends Controller
 
         $students = Student::query()
             ->when($canFilterByEnrollment, fn (Builder $query) => $query->withExists([
-                'enrollments as has_active_enrollment' => fn (Builder $enrollments) => $enrollments->where('status', EnrollmentStatus::Enrolled->value),
+                'enrollments as has_active_enrollment' => fn (Builder $enrollments) => $enrollments->current(),
             ]))
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
             ->when(
@@ -93,7 +92,7 @@ class StudentController extends Controller
         }
 
         $enrolled = Student::query()
-            ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments->where('status', EnrollmentStatus::Enrolled->value))
+            ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments->current())
             ->count();
 
         return ['total' => $total, 'enrolled' => $enrolled, 'withoutEnrollment' => $total - $enrolled];

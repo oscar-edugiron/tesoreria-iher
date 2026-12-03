@@ -20,6 +20,7 @@ use Illuminate\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -260,11 +261,12 @@ class EnrollmentTransition
      *
      * @param  list<int|string>  $proposalIds
      * @param  string  $enrolledOn  Fecha de matrícula (Y-m-d) de las matrículas nuevas.
-     * @return array{created: int, linked: int, skipped: int, no_continue: int, failed: list<array{proposal: int, student: string, reason: string}>}
+     * @return array{created: int, linked: int, skipped: int, no_continue: int, failed: list<array{proposal: int, student: string, reason: string}>, warnings: list<string>}
      */
     public function confirm(array $proposalIds, string $enrolledOn, User $user): array
     {
-        $result = ['created' => 0, 'linked' => 0, 'skipped' => 0, 'no_continue' => 0, 'failed' => []];
+        $result = ['created' => 0, 'linked' => 0, 'skipped' => 0, 'no_continue' => 0, 'failed' => [], 'warnings' => []];
+        $createdTargetIds = [];
         $ids = array_values(array_unique(array_map('intval', $proposalIds)));
         sort($ids);
 
@@ -275,10 +277,34 @@ class EnrollmentTransition
                 $result['failed'][] = ['proposal' => $id, 'student' => $outcome['student'], 'reason' => $outcome['reason']];
             } else {
                 $result[$outcome['outcome']]++;
+
+                if ($outcome['outcome'] === 'created') {
+                    $createdTargetIds[$outcome['target_academic_year_id']] = true;
+                }
             }
         }
 
+        $result['warnings'] = $this->dateWarnings(array_keys($createdTargetIds), $enrolledOn);
+
         return $result;
+    }
+
+    /**
+     * Avisos (no bloquean) cuando la fecha de matrícula no cae dentro del año
+     * calendario igual al año académico destino de las matrículas creadas.
+     *
+     * @param  list<int|string>  $targetIds
+     * @return list<string>
+     */
+    private function dateWarnings(array $targetIds, string $enrolledOn): array
+    {
+        $date = Carbon::parse($enrolledOn);
+
+        return AcademicYear::query()->whereIn('id', $targetIds)->orderBy('year')->pluck('year')
+            ->filter(fn (int $year): bool => $year !== $date->year)
+            ->map(fn (int $year): string => 'La fecha de matrícula '.$date->format('d/m/Y').' no está dentro del año académico '.$year.'.')
+            ->values()
+            ->all();
     }
 
     /**
@@ -288,7 +314,7 @@ class EnrollmentTransition
      * es propio porque DB::transaction con intentos no reintenta cuando ya hay
      * una transacción abierta por fuera.
      *
-     * @return array{outcome: string, student?: string, reason?: string}
+     * @return array{outcome: string, student?: string, reason?: string, target_academic_year_id?: int}
      */
     private function confirmWithRetry(int $id, string $enrolledOn, User $user): array
     {
@@ -314,7 +340,7 @@ class EnrollmentTransition
     }
 
     /**
-     * @return array{outcome: string, student?: string, reason?: string}
+     * @return array{outcome: string, student?: string, reason?: string, target_academic_year_id?: int}
      */
     private function confirmOne(int $id, string $enrolledOn, User $user): array
     {
@@ -359,7 +385,7 @@ class EnrollmentTransition
             if (isset($enrollment)) {
                 $this->markConfirmed($proposal, $enrollment, $user);
 
-                return ['outcome' => 'created'];
+                return ['outcome' => 'created', 'target_academic_year_id' => $proposal->target_academic_year_id];
             }
         }
 

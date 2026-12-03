@@ -106,7 +106,7 @@
                         @endif
                         <div class="tabla-contenedor">
                             <table>
-                                <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th>@canany(['enrollments.update', 'charges.create'])<th>Acciones</th>@endcanany</tr></thead>
+                                <thead><tr><th>Año</th><th>Grado</th><th>Carrera</th><th>Jornada</th><th>Sección</th><th>Fecha de matrícula</th><th>Estado</th><th>Resultado</th>@canany(['enrollments.update', 'charges.create'])<th>Acciones</th>@endcanany</tr></thead>
                                 <tbody>
                                     @forelse ($enrollments as $enrollment)
                                         <tr>
@@ -117,7 +117,7 @@
                                             <td>{{ $enrollment->section?->name ?? '—' }}</td>
                                             <td>{{ $enrollment->enrolled_on->format('d/m/Y') }}</td>
                                             <td>
-                                                <span class="insignia {{ $enrollment->isEnrolled() ? 'insignia-verde' : 'insignia-gris' }}">{{ $enrollment->status->value }}</span>
+                                                <span class="insignia {{ $enrollment->isWithdrawn() ? 'insignia-roja' : ($enrollment->isFinished() ? 'insignia-gris' : 'insignia-verde') }}">{{ $enrollment->administrativeStatusLabel() }}</span>
                                                 @if ($enrollment->withdrawn_on)
                                                     <br>Retiro: {{ $enrollment->withdrawn_on->format('d/m/Y') }}
                                                 @endif
@@ -125,13 +125,22 @@
                                                     <br>Motivo: {{ $enrollment->withdrawal_reason }}
                                                 @endif
                                             </td>
+                                            <td>
+                                                @if ($enrollment->isWithdrawn())
+                                                    —
+                                                @elseif ($enrollment->academic_result === null)
+                                                    <span class="insignia insignia-gris">Pendiente</span>
+                                                @else
+                                                    <span class="insignia {{ $enrollment->academic_result === \App\Enums\AcademicResult::Approved ? 'insignia-verde' : 'insignia-roja' }}">{{ $enrollment->academic_result->value }}</span>
+                                                @endif
+                                            </td>
                                             @canany(['enrollments.update', 'charges.create'])
-                                                <td class="celda-botones">
+                                                <td class="celda-botones celda-botones-envolver">
                                                     @can('enrollments.update')
                                                         <a class="boton boton-secundario boton-pequeno" href="{{ route('enrollments.edit', $enrollment) }}"><span class="icono icono-editar" aria-hidden="true"></span>Corregir</a>
-                                                        @if ($enrollment->isEnrolled())
+                                                        @if ($enrollment->isCurrent())
                                                             <a class="boton boton-secundario boton-pequeno" href="{{ route('enrollments.withdraw.form', $enrollment) }}"><span class="icono icono-salir" aria-hidden="true"></span>Retirar</a>
-                                                        @else
+                                                        @elseif ($enrollment->isWithdrawn())
                                                             <a class="boton boton-secundario boton-pequeno" href="{{ route('enrollments.reenter.form', $enrollment) }}"><span class="icono icono-volver" aria-hidden="true"></span>Reingresar</a>
                                                         @endif
                                                     @endcan
@@ -144,7 +153,7 @@
                                             @endcanany
                                         </tr>
                                     @empty
-                                        <tr><td colspan="{{ auth()->user()->canAny(['enrollments.update', 'charges.create']) ? 8 : 7 }}">Sin matrículas registradas.</td></tr>
+                                        <tr><td colspan="{{ auth()->user()->canAny(['enrollments.update', 'charges.create']) ? 9 : 8 }}">Sin matrículas registradas.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>

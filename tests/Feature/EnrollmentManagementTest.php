@@ -576,9 +576,9 @@ class EnrollmentManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('students.show', $student))->assertOk()
             ->assertSee('Matrículas')
-            ->assertSeeInOrder(['2027', 'Grado Nuevo', 'Carrera Uno', 'Jornada Uno', 'Sección Uno', '01/02/2027', 'Matriculado'])
+            ->assertSeeInOrder(['2027', 'Grado Nuevo', 'Carrera Uno', 'Jornada Uno', 'Sección Uno', '01/02/2027', 'Vigente'])
             ->assertSeeInOrder(['2027', '2025', '2024'])
-            ->assertSeeInOrder(['2024', 'Grado Antiguo', '05/02/2024', 'Retirado', '20/06/2024', 'Cambio de ciudad'])
+            ->assertSeeInOrder(['2024', 'Grado Antiguo', '05/02/2024', 'Retirada', '20/06/2024', 'Cambio de ciudad'])
             ->assertSee(route('enrollments.create', $student), false)
             ->assertSee(route('enrollments.edit', $new), false)
             ->assertSee(route('enrollments.withdraw.form', $new), false)
@@ -853,11 +853,11 @@ class EnrollmentManagementTest extends TestCase
         $student = Student::factory()->create();
 
         $this->actingAs($admin)->get(route('students.show', $student))->assertOk()
-            ->assertSee('<td colspan="8">Sin matrículas registradas.</td>', false);
+            ->assertSee('<td colspan="9">Sin matrículas registradas.</td>', false);
 
         $viewer = $this->userWith(['students.view', 'enrollments.view']);
         $this->actingAs($viewer)->get(route('students.show', $student))->assertOk()
-            ->assertSee('<td colspan="7">Sin matrículas registradas.</td>', false);
+            ->assertSee('<td colspan="8">Sin matrículas registradas.</td>', false);
     }
 
     /**

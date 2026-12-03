@@ -164,6 +164,8 @@ Solo el Administrador los recibe por ahora. La configuración del grado siguient
 - **Año destino.** Confirmar no exige que el año destino esté activo (pregunta D10, con el supuesto «Sí, se permite»).
 - **Concurrencia.** Ante un interbloqueo al confirmar, esa propuesta se reintenta hasta 3 veces; si persiste, se cuenta como fallida con «Conflicto de concurrencia; intente de nuevo.» y el lote continúa.
 - **Origen y resultado inmutables.** No se puede cambiar el año ni el grado de una matrícula con resultado académico, o que sea origen o resultado de una propuesta.
+- **Estado administrativo derivado.** La matrícula no guarda «Vigente» ni «Finalizada»: se calculan a partir de `status` y `academic_result` (`Enrollment::isCurrent()`, `isFinished()`, `administrativeStatusLabel()` y `scopeCurrent()`). «Vigente» es Matriculado sin resultado; «Finalizada», Matriculado con resultado confirmado (Aprobado o Reprobado); «Retirada», `status` Retirado. La ficha del estudiante muestra el estado y el resultado de cada matrícula (Pendiente si está vigente, «—» si está retirada) y solo ofrece «Retirar» a las vigentes; «Generar cargos» sigue disponible para vigentes y finalizadas. El listado de estudiantes y sus cifras de matriculados usan `current()`. Los conteos por año del panel, los reportes y el cierre de año siguen contando `status = Matriculado` del año, con o sin resultado.
+- **Advertencia de fecha al confirmar.** Si la fecha de matrícula enviada no cae dentro del año calendario igual al año académico destino de las matrículas creadas, el resultado del lote añade «La fecha de matrícula DD/MM/AAAA no está dentro del año académico AAAA.». Es un aviso: no bloquea la confirmación y se muestra junto al mensaje de éxito.
 
 ## Criterios de aceptación
 
