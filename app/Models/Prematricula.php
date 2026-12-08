@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Enums\AcademicResult;
-use App\Enums\EnrollmentStatus;
-use Database\Factories\EnrollmentFactory;
+use App\Enums\PrematriculaStatus;
+use Database\Factories\PrematriculaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,16 +13,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['student_id', 'academic_year_id', 'grade_id', 'career_id', 'shift_id', 'section_id', 'enrolled_on', 'status', 'withdrawn_on', 'withdrawal_reason'])]
-class Enrollment extends Model
+class Prematricula extends Model
 {
-    /** @use HasFactory<EnrollmentFactory> */
+    /** @use HasFactory<PrematriculaFactory> */
     use HasFactory;
 
     /**
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'status' => EnrollmentStatus::Enrolled->value,
+        'status' => PrematriculaStatus::Enrolled->value,
     ];
 
     /**
@@ -35,7 +35,7 @@ class Enrollment extends Model
         return [
             'enrolled_on' => 'date',
             'withdrawn_on' => 'date',
-            'status' => EnrollmentStatus::class,
+            'status' => PrematriculaStatus::class,
             'academic_result' => AcademicResult::class,
             'result_recorded_at' => 'datetime',
         ];
@@ -43,31 +43,31 @@ class Enrollment extends Model
 
     public function isEnrolled(): bool
     {
-        return $this->status === EnrollmentStatus::Enrolled;
+        return $this->status === PrematriculaStatus::Enrolled;
     }
 
     public function isWithdrawn(): bool
     {
-        return $this->status === EnrollmentStatus::Withdrawn;
+        return $this->status === PrematriculaStatus::Withdrawn;
     }
 
     /**
      * Estado administrativo derivado, sin columna propia: «Finalizada» es una
-     * matrícula «Matriculado» cuyo resultado académico ya fue confirmado
+     * prematrícula «Prematriculado» cuyo resultado académico ya fue confirmado
      * (Aprobado o Reprobado); «Vigente», la que sigue sin resultado. No
      * sustituye a `status`, que los conteos por año siguen usando.
      */
     public function isFinished(): bool
     {
-        return $this->status === EnrollmentStatus::Enrolled && $this->academic_result !== null;
+        return $this->status === PrematriculaStatus::Enrolled && $this->academic_result !== null;
     }
 
     /**
-     * Matriculado y sin resultado académico confirmado.
+     * Prematriculado y sin resultado académico confirmado.
      */
     public function isCurrent(): bool
     {
-        return $this->status === EnrollmentStatus::Enrolled && $this->academic_result === null;
+        return $this->status === PrematriculaStatus::Enrolled && $this->academic_result === null;
     }
 
     /**
@@ -88,7 +88,7 @@ class Enrollment extends Model
      */
     public function scopeCurrent(Builder $query): void
     {
-        $query->where('status', EnrollmentStatus::Enrolled->value)->whereNull('academic_result');
+        $query->where('status', PrematriculaStatus::Enrolled->value)->whereNull('academic_result');
     }
 
     /**

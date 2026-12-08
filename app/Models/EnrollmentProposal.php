@@ -57,19 +57,19 @@ class EnrollmentProposal extends Model
     }
 
     /**
-     * @return BelongsTo<Enrollment, $this>
+     * @return BelongsTo<Prematricula, $this>
      */
     public function sourceEnrollment(): BelongsTo
     {
-        return $this->belongsTo(Enrollment::class, 'source_enrollment_id');
+        return $this->belongsTo(Prematricula::class, 'source_enrollment_id');
     }
 
     /**
-     * @return BelongsTo<Enrollment, $this>
+     * @return BelongsTo<Prematricula, $this>
      */
     public function createdEnrollment(): BelongsTo
     {
-        return $this->belongsTo(Enrollment::class, 'created_enrollment_id');
+        return $this->belongsTo(Prematricula::class, 'created_enrollment_id');
     }
 
     /**
