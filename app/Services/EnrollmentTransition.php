@@ -3,15 +3,15 @@
 namespace App\Services;
 
 use App\Enums\AcademicResult;
-use App\Enums\PrematriculaStatus;
+use App\Enums\EnrollmentStatus;
 use App\Enums\ProposalDecision;
 use App\Enums\ProposalStatus;
 use App\Enums\ReceiptStatus;
 use App\Models\AcademicYear;
 use App\Models\Career;
+use App\Models\Enrollment;
 use App\Models\EnrollmentProposal;
 use App\Models\Grade;
-use App\Models\Prematricula;
 use App\Models\Section;
 use App\Models\Shift;
 use App\Models\User;
@@ -28,11 +28,11 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Transición de un año al siguiente: prepara propuestas de prematrícula a
- * partir de los resultados, las revisa y las confirma. Nunca crea cargos ni
- * toca cargos, pagos, recibos o tarifas.
+ * Transición de un año al siguiente: prepara propuestas de matrícula a partir
+ * de los resultados, las revisa y las confirma. Nunca crea cargos ni toca
+ * cargos, pagos, recibos o tarifas.
  */
-class PrematriculaTransition
+class EnrollmentTransition
 {
     public const ALREADY_ENROLLED_NOTE = 'ya estaba matriculado';
 
@@ -53,7 +53,7 @@ class PrematriculaTransition
     /**
      * Cuántas propuestas se crearían, sin escribir nada.
      *
-     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int, blocked_failed: int}
+     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int}
      */
     public function preview(AcademicYear $source, AcademicYear $target): array
     {
@@ -65,7 +65,7 @@ class PrematriculaTransition
      * modifica una propuesta existente, de modo que repetirlo no duplica ni
      * pisa las corregidas.
      *
-     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int, blocked_failed: int}
+     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int}
      *
      * @throws ValidationException Si el destino no es un año posterior al de origen.
      */
@@ -99,32 +99,30 @@ class PrematriculaTransition
     }
 
     /**
-     * Calcula, sin escribir, qué propuestas faltan y cuántas prematrículas caen
-     * en cada situación. Una prematrícula con propuesta cuenta como existente; si
+     * Calcula, sin escribir, qué propuestas faltan y cuántas matrículas caen
+     * en cada situación. Una matrícula con propuesta cuenta como existente; si
      * el estudiante ya está en el año destino, como ya matriculado; después
      * se aplican las reglas por resultado.
      *
-     * @return array{counts: array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int, blocked_failed: int}, rows: list<array<string, int|null>>}
+     * @return array{counts: array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int}, rows: list<array<string, int|null>>}
      */
     private function plan(AcademicYear $source, AcademicYear $target): array
     {
-        $counts = ['created' => 0, 'existing' => 0, 'graduated' => 0, 'withdrawn' => 0, 'pending' => 0, 'without_rule' => 0, 'already_enrolled' => 0, 'blocked_debt' => 0, 'blocked_failed' => 0];
+        $counts = ['created' => 0, 'existing' => 0, 'graduated' => 0, 'withdrawn' => 0, 'pending' => 0, 'without_rule' => 0, 'already_enrolled' => 0];
         $rows = [];
 
         $withProposal = DB::table('enrollment_proposals')
-            ->join('prematriculas', 'prematriculas.id', '=', 'enrollment_proposals.source_enrollment_id')
-            ->where('prematriculas.academic_year_id', $source->getKey())
+            ->join('enrollments', 'enrollments.id', '=', 'enrollment_proposals.source_enrollment_id')
+            ->where('enrollments.academic_year_id', $source->getKey())
             ->pluck('enrollment_proposals.source_enrollment_id')
             ->flip();
-        $enrolledInTarget = DB::table('prematriculas')->where('academic_year_id', $target->getKey())->pluck('student_id')->flip();
+        $enrolledInTarget = DB::table('enrollments')->where('academic_year_id', $target->getKey())->pluck('student_id')->flip();
 
-        $enrollments = Prematricula::query()
+        $enrollments = Enrollment::query()
             ->where('academic_year_id', $source->getKey())
             ->with('grade:id,next_grade_id,is_final')
             ->orderBy('id')
             ->get();
-
-        $debtors = $this->pendingDebtByStudent($enrollments->pluck('student_id'), $target);
 
         foreach ($enrollments as $enrollment) {
             if ($withProposal->has($enrollment->id)) {
@@ -149,10 +147,8 @@ class PrematriculaTransition
 
             if ($enrollment->academic_result === null) {
                 $counts['pending']++;
-            } elseif (isset($debtors[(int) $enrollment->student_id])) {
-                $counts['blocked_debt']++;
             } elseif ($enrollment->academic_result === AcademicResult::Failed) {
-                $counts['blocked_failed']++;
+                $gradeId = $enrollment->grade_id;
             } elseif ($enrollment->grade->next_grade_id !== null) {
                 $gradeId = $enrollment->grade->next_grade_id;
             } elseif ($enrollment->grade->is_final) {
@@ -180,19 +176,19 @@ class PrematriculaTransition
     }
 
     /**
-     * Propuesta creada a mano desde una prematrícula del año de origen sin propuesta.
+     * Propuesta creada a mano desde una matrícula del año de origen sin propuesta.
      *
      * @param  array{decision: string, grade_id?: int|string|null, career_id?: int|string|null, shift_id?: int|string|null, section_id?: int|string|null, notes?: string|null}  $data
      *
      * @throws ValidationException
      */
-    public function createManual(Prematricula $source, AcademicYear $target, array $data, User $user): EnrollmentProposal
+    public function createManual(Enrollment $source, AcademicYear $target, array $data, User $user): EnrollmentProposal
     {
         $this->assertLaterYear($source->academicYear, $target);
 
         try {
             return DB::transaction(function () use ($source, $target, $data, $user): EnrollmentProposal {
-                $locked = Prematricula::query()->lockForUpdate()->findOrFail($source->getKey());
+                $locked = Enrollment::query()->lockForUpdate()->findOrFail($source->getKey());
 
                 if (EnrollmentProposal::query()->where('source_enrollment_id', $locked->getKey())->lockForUpdate()->exists()) {
                     throw ValidationException::withMessages(['source_enrollment_id' => 'Esta matrícula ya tiene una propuesta.']);
@@ -264,7 +260,7 @@ class PrematriculaTransition
      * Nunca crea cargos.
      *
      * @param  list<int|string>  $proposalIds
-     * @param  string  $enrolledOn  Fecha de matrícula (Y-m-d) de las prematrículas nuevas.
+     * @param  string  $enrolledOn  Fecha de matrícula (Y-m-d) de las matrículas nuevas.
      * @return array{created: int, linked: int, skipped: int, no_continue: int, failed: list<array{proposal: int, student: string, reason: string}>, warnings: list<string>}
      */
     public function confirm(array $proposalIds, string $enrolledOn, User $user): array
@@ -295,7 +291,7 @@ class PrematriculaTransition
 
     /**
      * Avisos (no bloquean) cuando la fecha de matrícula no cae dentro del año
-     * calendario igual al año académico destino de las prematrículas creadas.
+     * calendario igual al año académico destino de las matrículas creadas.
      *
      * @param  list<int|string>  $targetIds
      * @return list<string>
@@ -367,7 +363,7 @@ class PrematriculaTransition
             return ['outcome' => 'failed', 'student' => $student, 'reason' => $staleReason];
         }
 
-        $existing = $this->prematriculaInTarget($proposal);
+        $existing = $this->enrollmentInTarget($proposal);
 
         if ($existing === null) {
             $reason = $this->unusableReason($proposal);
@@ -377,9 +373,9 @@ class PrematriculaTransition
             }
 
             try {
-                $enrollment = DB::transaction(fn (): Prematricula => $this->createPrematricula($proposal, $enrolledOn));
+                $enrollment = DB::transaction(fn (): Enrollment => $this->createEnrollment($proposal, $enrolledOn));
             } catch (UniqueConstraintViolationException) {
-                $existing = $this->prematriculaInTarget($proposal);
+                $existing = $this->enrollmentInTarget($proposal);
 
                 if ($existing === null) {
                     return ['outcome' => 'failed', 'student' => $student, 'reason' => 'Ya existe una matrícula derivada de la matrícula de origen.'];
@@ -403,14 +399,14 @@ class PrematriculaTransition
     }
 
     /**
-     * Motivo por el que la prematrícula de origen ya no respalda la propuesta,
-     * con la prematrícula bloqueada. Una retirada siempre invalida; sin resultado
+     * Motivo por el que la matrícula de origen ya no respalda la propuesta,
+     * con la matrícula bloqueada. Una retirada siempre invalida; sin resultado
      * o con otro grado solo invalida a las propuestas automáticas, porque las
      * creadas o corregidas a mano pueden apartarse a propósito de la regla.
      */
     private function staleSourceReason(EnrollmentProposal $proposal): ?string
     {
-        $source = Prematricula::query()->lockForUpdate()->with('grade:id,next_grade_id')->findOrFail($proposal->source_enrollment_id);
+        $source = Enrollment::query()->lockForUpdate()->with('grade:id,next_grade_id')->findOrFail($proposal->source_enrollment_id);
 
         // Una propuesta creada o editada a mano es una decisión deliberada (por
         // ejemplo, un retirado que regresa): no se compara con el origen.
@@ -431,9 +427,9 @@ class PrematriculaTransition
         return $expectedGradeId === $proposal->grade_id ? null : 'El resultado de la matrícula de origen cambió; revise la propuesta.';
     }
 
-    private function prematriculaInTarget(EnrollmentProposal $proposal): ?Prematricula
+    private function enrollmentInTarget(EnrollmentProposal $proposal): ?Enrollment
     {
-        return Prematricula::query()
+        return Enrollment::query()
             ->where('student_id', $proposal->student_id)
             ->where('academic_year_id', $proposal->target_academic_year_id)
             ->lockForUpdate()
@@ -441,7 +437,7 @@ class PrematriculaTransition
     }
 
     /**
-     * Motivo por el que la propuesta no se puede convertir en prematrícula: el
+     * Motivo por el que la propuesta no se puede convertir en matrícula: el
      * grado y los catálogos elegidos deben estar activos, igual que al
      * matricular a mano.
      */
@@ -475,9 +471,9 @@ class PrematriculaTransition
         return null;
     }
 
-    private function createPrematricula(EnrollmentProposal $proposal, string $enrolledOn): Prematricula
+    private function createEnrollment(EnrollmentProposal $proposal, string $enrolledOn): Enrollment
     {
-        $enrollment = new Prematricula([
+        $enrollment = new Enrollment([
             'student_id' => $proposal->student_id,
             'academic_year_id' => $proposal->target_academic_year_id,
             'grade_id' => $proposal->grade_id,
@@ -485,14 +481,14 @@ class PrematriculaTransition
             'shift_id' => $proposal->shift_id,
             'section_id' => $proposal->section_id,
             'enrolled_on' => $enrolledOn,
-            'status' => PrematriculaStatus::Enrolled,
+            'status' => EnrollmentStatus::Enrolled,
         ]);
         $enrollment->forceFill(['previous_enrollment_id' => $proposal->source_enrollment_id])->save();
 
         return $enrollment;
     }
 
-    private function markConfirmed(EnrollmentProposal $proposal, ?Prematricula $enrollment, User $user, ?string $note = null): void
+    private function markConfirmed(EnrollmentProposal $proposal, ?Enrollment $enrollment, User $user, ?string $note = null): void
     {
         $notes = $proposal->notes;
 
@@ -520,11 +516,11 @@ class PrematriculaTransition
     {
         return EnrollmentProposal::query()
             ->select('enrollment_proposals.*')
-            ->join('prematriculas', 'prematriculas.id', '=', 'enrollment_proposals.source_enrollment_id')
+            ->join('enrollments', 'enrollments.id', '=', 'enrollment_proposals.source_enrollment_id')
             ->join('students', 'students.id', '=', 'enrollment_proposals.student_id')
-            ->join('grades', 'grades.id', '=', 'prematriculas.grade_id')
-            ->where('prematriculas.academic_year_id', $source->getKey())
-            ->when(($filters['grade'] ?? null) !== null, fn ($query) => $query->where('prematriculas.grade_id', $filters['grade']))
+            ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->where('enrollments.academic_year_id', $source->getKey())
+            ->when(($filters['grade'] ?? null) !== null, fn ($query) => $query->where('enrollments.grade_id', $filters['grade']))
             ->when(($filters['status'] ?? null) !== null, fn ($query) => $query->where('enrollment_proposals.status', $filters['status']))
             ->when(($filters['decision'] ?? null) !== null, fn ($query) => $query->where('enrollment_proposals.decision', $filters['decision']))
             ->with(['student', 'sourceEnrollment.grade', 'targetAcademicYear', 'grade', 'career', 'shift', 'section'])
@@ -538,64 +534,27 @@ class PrematriculaTransition
     }
 
     /**
-     * Prematrículas del año de origen que no tienen propuesta (candidatas a una
+     * Matrículas del año de origen que no tienen propuesta (candidatas a una
      * propuesta manual).
      *
-     * @return EloquentCollection<int, Prematricula>
+     * @return EloquentCollection<int, Enrollment>
      */
     public function enrollmentsWithoutProposal(AcademicYear $source, ?int $gradeId = null): EloquentCollection
     {
-        return Prematricula::query()
-            ->select('prematriculas.*')
-            ->join('students', 'students.id', '=', 'prematriculas.student_id')
-            ->join('grades', 'grades.id', '=', 'prematriculas.grade_id')
-            ->where('prematriculas.academic_year_id', $source->getKey())
-            ->whereNotIn('prematriculas.id', DB::table('enrollment_proposals')->select('source_enrollment_id'))
-            ->when($gradeId !== null, fn ($query) => $query->where('prematriculas.grade_id', $gradeId))
+        return Enrollment::query()
+            ->select('enrollments.*')
+            ->join('students', 'students.id', '=', 'enrollments.student_id')
+            ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->where('enrollments.academic_year_id', $source->getKey())
+            ->whereNotIn('enrollments.id', DB::table('enrollment_proposals')->select('source_enrollment_id'))
+            ->when($gradeId !== null, fn ($query) => $query->where('enrollments.grade_id', $gradeId))
             ->with(['student', 'grade'])
             ->orderBy('grades.sort_order')
             ->orderBy('grades.name')
             ->orderBy('students.last_names')
             ->orderBy('students.first_names')
-            ->orderBy('prematriculas.id')
+            ->orderBy('enrollments.id')
             ->get();
-    }
-
-    /**
-     * Estudiantes con deuda pendiente en años anteriores al destino: monto de
-     * los cargos vigentes menos los pagos en recibos emitidos, igual que el
-     * saldo informativo de las propuestas.
-     *
-     * @param  Collection<int, int|string>  $studentIds
-     * @return array<int, true> Id de estudiante con deuda como clave.
-     */
-    private function pendingDebtByStudent(Collection $studentIds, AcademicYear $target): array
-    {
-        $studentIds = $studentIds->unique()->values();
-
-        if ($studentIds->isEmpty()) {
-            return [];
-        }
-
-        $paid = DB::table('payments')
-            ->join('receipts', 'receipts.id', '=', 'payments.receipt_id')
-            ->where('receipts.status', ReceiptStatus::Issued->value)
-            ->whereIn('payments.charge_id', DB::table('charges')->select('id')->whereIn('student_id', $studentIds))
-            ->groupBy('payments.charge_id')
-            ->selectRaw('payments.charge_id, SUM(payments.amount) AS paid');
-
-        return DB::table('charges')
-            ->join('prematriculas', 'prematriculas.id', '=', 'charges.enrollment_id')
-            ->join('academic_years', 'academic_years.id', '=', 'prematriculas.academic_year_id')
-            ->leftJoinSub($paid, 'paid', 'paid.charge_id', '=', 'charges.id')
-            ->whereNull('charges.voided_at')
-            ->whereIn('charges.student_id', $studentIds)
-            ->where('academic_years.year', '<', $target->year)
-            ->groupBy('charges.student_id')
-            ->havingRaw('SUM(charges.amount - COALESCE(paid.paid, 0)) > 0')
-            ->pluck('charges.student_id')
-            ->mapWithKeys(fn (int|string $id): array => [(int) $id => true])
-            ->all();
     }
 
     /**
@@ -622,8 +581,8 @@ class PrematriculaTransition
                 ->groupBy('payments.charge_id')
                 ->selectRaw('payments.charge_id, SUM(payments.amount) AS paid');
             $pending = DB::table('charges')
-                ->join('prematriculas', 'prematriculas.id', '=', 'charges.enrollment_id')
-                ->join('academic_years', 'academic_years.id', '=', 'prematriculas.academic_year_id')
+                ->join('enrollments', 'enrollments.id', '=', 'charges.enrollment_id')
+                ->join('academic_years', 'academic_years.id', '=', 'enrollments.academic_year_id')
                 ->leftJoinSub($paid, 'paid', 'paid.charge_id', '=', 'charges.id')
                 ->whereNull('charges.voided_at')
                 ->whereIn('charges.student_id', $studentIds)

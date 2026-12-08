@@ -2,18 +2,18 @@
 
 namespace Database\Factories;
 
-use App\Enums\PrematriculaStatus;
+use App\Enums\EnrollmentStatus;
 use App\Models\AcademicYear;
+use App\Models\Enrollment;
 use App\Models\Grade;
-use App\Models\Prematricula;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Carbon;
 
 /**
- * @extends Factory<Prematricula>
+ * @extends Factory<Enrollment>
  */
-class PrematriculaFactory extends Factory
+class EnrollmentFactory extends Factory
 {
     /**
      * Define the model's default state.
@@ -30,7 +30,7 @@ class PrematriculaFactory extends Factory
             'shift_id' => null,
             'section_id' => null,
             'enrolled_on' => fake()->dateTimeBetween('-1 year', '-2 months')->format('Y-m-d'),
-            'status' => PrematriculaStatus::Enrolled,
+            'status' => EnrollmentStatus::Enrolled,
             'withdrawn_on' => null,
             'withdrawal_reason' => null,
         ];
@@ -42,7 +42,7 @@ class PrematriculaFactory extends Factory
     public function withdrawn(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => PrematriculaStatus::Withdrawn,
+            'status' => EnrollmentStatus::Withdrawn,
             'withdrawn_on' => Carbon::parse($attributes['enrolled_on'])->addMonth()->toDateString(),
             'withdrawal_reason' => fake()->sentence(),
         ]);
