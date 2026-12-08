@@ -53,7 +53,7 @@ class PrematriculaTransition
     /**
      * Cuántas propuestas se crearían, sin escribir nada.
      *
-     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int}
+     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int}
      */
     public function preview(AcademicYear $source, AcademicYear $target): array
     {
@@ -65,7 +65,7 @@ class PrematriculaTransition
      * modifica una propuesta existente, de modo que repetirlo no duplica ni
      * pisa las corregidas.
      *
-     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int}
+     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int}
      *
      * @throws ValidationException Si el destino no es un año posterior al de origen.
      */
@@ -104,11 +104,11 @@ class PrematriculaTransition
      * el estudiante ya está en el año destino, como ya matriculado; después
      * se aplican las reglas por resultado.
      *
-     * @return array{counts: array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int}, rows: list<array<string, int|null>>}
+     * @return array{counts: array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int}, rows: list<array<string, int|null>>}
      */
     private function plan(AcademicYear $source, AcademicYear $target): array
     {
-        $counts = ['created' => 0, 'existing' => 0, 'graduated' => 0, 'withdrawn' => 0, 'pending' => 0, 'without_rule' => 0, 'already_enrolled' => 0];
+        $counts = ['created' => 0, 'existing' => 0, 'graduated' => 0, 'withdrawn' => 0, 'pending' => 0, 'without_rule' => 0, 'already_enrolled' => 0, 'blocked_debt' => 0];
         $rows = [];
 
         $withProposal = DB::table('enrollment_proposals')
@@ -123,6 +123,8 @@ class PrematriculaTransition
             ->with('grade:id,next_grade_id,is_final')
             ->orderBy('id')
             ->get();
+
+        $debtors = $this->pendingDebtByStudent($enrollments->pluck('student_id'), $target);
 
         foreach ($enrollments as $enrollment) {
             if ($withProposal->has($enrollment->id)) {
@@ -147,6 +149,8 @@ class PrematriculaTransition
 
             if ($enrollment->academic_result === null) {
                 $counts['pending']++;
+            } elseif (isset($debtors[(int) $enrollment->student_id])) {
+                $counts['blocked_debt']++;
             } elseif ($enrollment->academic_result === AcademicResult::Failed) {
                 $gradeId = $enrollment->grade_id;
             } elseif ($enrollment->grade->next_grade_id !== null) {
@@ -555,6 +559,43 @@ class PrematriculaTransition
             ->orderBy('students.first_names')
             ->orderBy('prematriculas.id')
             ->get();
+    }
+
+    /**
+     * Estudiantes con deuda pendiente en años anteriores al destino: monto de
+     * los cargos vigentes menos los pagos en recibos emitidos, igual que el
+     * saldo informativo de las propuestas.
+     *
+     * @param  Collection<int, int|string>  $studentIds
+     * @return array<int, true> Id de estudiante con deuda como clave.
+     */
+    private function pendingDebtByStudent(Collection $studentIds, AcademicYear $target): array
+    {
+        $studentIds = $studentIds->unique()->values();
+
+        if ($studentIds->isEmpty()) {
+            return [];
+        }
+
+        $paid = DB::table('payments')
+            ->join('receipts', 'receipts.id', '=', 'payments.receipt_id')
+            ->where('receipts.status', ReceiptStatus::Issued->value)
+            ->whereIn('payments.charge_id', DB::table('charges')->select('id')->whereIn('student_id', $studentIds))
+            ->groupBy('payments.charge_id')
+            ->selectRaw('payments.charge_id, SUM(payments.amount) AS paid');
+
+        return DB::table('charges')
+            ->join('prematriculas', 'prematriculas.id', '=', 'charges.enrollment_id')
+            ->join('academic_years', 'academic_years.id', '=', 'prematriculas.academic_year_id')
+            ->leftJoinSub($paid, 'paid', 'paid.charge_id', '=', 'charges.id')
+            ->whereNull('charges.voided_at')
+            ->whereIn('charges.student_id', $studentIds)
+            ->where('academic_years.year', '<', $target->year)
+            ->groupBy('charges.student_id')
+            ->havingRaw('SUM(charges.amount - COALESCE(paid.paid, 0)) > 0')
+            ->pluck('charges.student_id')
+            ->mapWithKeys(fn (int|string $id): array => [(int) $id => true])
+            ->all();
     }
 
     /**
