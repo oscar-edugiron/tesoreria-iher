@@ -53,7 +53,7 @@ class PrematriculaTransition
     /**
      * Cuántas propuestas se crearían, sin escribir nada.
      *
-     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int}
+     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int, blocked_failed: int}
      */
     public function preview(AcademicYear $source, AcademicYear $target): array
     {
@@ -65,7 +65,7 @@ class PrematriculaTransition
      * modifica una propuesta existente, de modo que repetirlo no duplica ni
      * pisa las corregidas.
      *
-     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int}
+     * @return array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int, blocked_failed: int}
      *
      * @throws ValidationException Si el destino no es un año posterior al de origen.
      */
@@ -104,11 +104,11 @@ class PrematriculaTransition
      * el estudiante ya está en el año destino, como ya matriculado; después
      * se aplican las reglas por resultado.
      *
-     * @return array{counts: array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int}, rows: list<array<string, int|null>>}
+     * @return array{counts: array{created: int, existing: int, graduated: int, withdrawn: int, pending: int, without_rule: int, already_enrolled: int, blocked_debt: int, blocked_failed: int}, rows: list<array<string, int|null>>}
      */
     private function plan(AcademicYear $source, AcademicYear $target): array
     {
-        $counts = ['created' => 0, 'existing' => 0, 'graduated' => 0, 'withdrawn' => 0, 'pending' => 0, 'without_rule' => 0, 'already_enrolled' => 0, 'blocked_debt' => 0];
+        $counts = ['created' => 0, 'existing' => 0, 'graduated' => 0, 'withdrawn' => 0, 'pending' => 0, 'without_rule' => 0, 'already_enrolled' => 0, 'blocked_debt' => 0, 'blocked_failed' => 0];
         $rows = [];
 
         $withProposal = DB::table('enrollment_proposals')
@@ -152,7 +152,7 @@ class PrematriculaTransition
             } elseif (isset($debtors[(int) $enrollment->student_id])) {
                 $counts['blocked_debt']++;
             } elseif ($enrollment->academic_result === AcademicResult::Failed) {
-                $gradeId = $enrollment->grade_id;
+                $counts['blocked_failed']++;
             } elseif ($enrollment->grade->next_grade_id !== null) {
                 $gradeId = $enrollment->grade->next_grade_id;
             } elseif ($enrollment->grade->is_final) {
