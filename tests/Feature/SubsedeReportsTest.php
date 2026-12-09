@@ -297,4 +297,94 @@ class SubsedeReportsTest extends TestCase
     {
         $this->actingAs($this->administrator())->get(route('reports.subsedes'))->assertOk()->assertSee('No hay años académicos');
     }
+
+    public function test_the_daily_cashier_and_method_subtotals_add_up_to_the_total_with_contributions(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana Caja']);
+        $beto = User::factory()->create(['name' => 'Beto Caja']);
+        Receipt::factory()->create(['issued_at' => '2027-03-15 09:00:00', 'total' => '100.00', 'received_by' => $ana->id]);
+        Receipt::factory()->create(['issued_at' => '2027-03-15 10:00:00', 'total' => '40.00', 'received_by' => $ana->id]);
+        $this->contribution('250.50', attributes: ['received_by' => $ana->id, 'received_by_name' => 'Ana Caja']);
+        $this->contribution('30.25', attributes: ['received_by' => $beto->id, 'received_by_name' => 'Beto Caja']);
+        $this->contribution('999.00', state: 'voided', attributes: ['received_by' => $beto->id, 'received_by_name' => 'Beto Caja']);
+
+        $daily = $this->reports()->dailyIncome($this->day());
+
+        $this->assertSame('420.75', $daily['total']);
+        $this->assertSame('420.75', collect($daily['byCashier'])->reduce(fn (string $sum, array $row): string => bcadd($sum, $row['total'], 2), '0.00'));
+        $this->assertSame('420.75', collect($daily['byMethod'])->reduce(fn (string $sum, array $row): string => bcadd($sum, $row['total'], 2), '0.00'));
+
+        $byCashier = collect($daily['byCashier'])->keyBy('name');
+        $this->assertSame('390.50', $byCashier['Ana Caja']['total']);
+        $this->assertSame(3, $byCashier['Ana Caja']['count']);
+        $this->assertSame('30.25', $byCashier['Beto Caja']['total']);
+        $this->assertSame(1, $byCashier['Beto Caja']['count']);
+
+        $byMethod = collect($daily['byMethod'])->keyBy('method');
+        $this->assertSame('420.75', $byMethod['Efectivo']['total']);
+        $this->assertSame(4, $byMethod['Efectivo']['count']);
+    }
+
+    public function test_a_day_with_only_contributions_has_cashier_and_method_subtotals_on_screen(): void
+    {
+        $this->contribution('10.00', attributes: ['received_by_name' => 'Cajera Única']);
+
+        $daily = $this->reports()->dailyIncome($this->day());
+
+        $this->assertSame([['name' => 'Cajera Única', 'count' => 1, 'total' => '10.00']], $daily['byCashier']);
+        $this->assertSame([['method' => 'Efectivo', 'count' => 1, 'total' => '10.00']], $daily['byMethod']);
+
+        $admin = $this->administrator();
+
+        foreach (['reports.daily', 'reports.daily.print'] as $route) {
+            $this->actingAs($admin)->get(route($route, ['date' => '2027-03-15']))->assertOk()
+                ->assertSee('Subtotal por cajero')->assertSee('Cajera Única')->assertSee('Subtotal por forma de pago');
+        }
+    }
+
+    public function test_the_cashier_filter_lists_users_who_only_received_contributions(): void
+    {
+        $withReceipt = User::factory()->create(['name' => 'Con Recibo']);
+        $withContribution = User::factory()->create(['name' => 'Con Entrega']);
+        User::factory()->create(['name' => 'Sin Nada']);
+        Receipt::factory()->create(['received_by' => $withReceipt->id]);
+        $this->contribution('10.00', attributes: ['received_by' => $withContribution->id, 'received_by_name' => 'Con Entrega']);
+        $this->contribution('10.00', attributes: ['received_by' => $withContribution->id, 'received_by_name' => 'Con Entrega']);
+
+        $this->assertSame(['Con Entrega', 'Con Recibo'], array_column($this->reports()->cashiers(), 'name'));
+    }
+
+    public function test_the_daily_report_links_to_contributions_only_with_the_view_permission(): void
+    {
+        $withoutPermission = $this->userWith(['reports.income']);
+        $withPermission = $this->userWith(['reports.income', 'subsede-contributions.view']);
+        $mine = fn (User $user, string $amount, string $state = 'create'): SubsedeContribution => $this->contribution($amount, state: $state, attributes: ['received_by' => $user->id, 'received_by_name' => $user->name]);
+        $plain = $mine($withoutPermission, '321.00');
+        $plainVoided = $mine($withoutPermission, '55.00', 'voided');
+        $contribution = $mine($withPermission, '322.00');
+        $voided = $mine($withPermission, '56.00', 'voided');
+        $link = fn (SubsedeContribution $row): string => 'href="'.route('subsede-contributions.show', $row->id).'"';
+
+        $without = $this->actingAs($withoutPermission)->get(route('reports.daily', ['date' => '2027-03-15']))->assertOk();
+        $without->assertSee($plain->formatted_number)->assertSee($plainVoided->formatted_number);
+        $this->assertStringNotContainsString($link($plain), $without->getContent());
+        $this->assertStringNotContainsString($link($plainVoided), $without->getContent());
+
+        $with = $this->actingAs($withPermission)->get(route('reports.daily', ['date' => '2027-03-15']))->assertOk();
+        $this->assertStringContainsString($link($contribution), $with->getContent());
+        $this->assertStringContainsString($link($voided), $with->getContent());
+    }
+
+    public function test_a_contribution_at_the_last_second_counts_in_its_day_and_one_at_midnight_does_not(): void
+    {
+        $this->contribution('10.00', '2027-03-15 23:59:59');
+        $this->contribution('20.00', '2027-03-16 00:00:00');
+
+        $this->assertSame('10.00', $this->reports()->dailyIncome($this->day('2027-03-15'))['total']);
+        $this->assertSame('20.00', $this->reports()->dailyIncome($this->day('2027-03-16'))['total']);
+        $this->assertSame('10.00', app(DashboardSummary::class)->collectedToday());
+
+        $this->travelTo(Carbon::parse('2027-03-16 08:00:00'));
+        $this->assertSame('20.00', app(DashboardSummary::class)->collectedToday());
+    }
 }

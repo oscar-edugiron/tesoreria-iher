@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AcademicResult;
 use App\Enums\EnrollmentStatus;
+use App\Services\CareerGradeRules;
 use Database\Factories\EnrollmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -92,11 +93,12 @@ class Enrollment extends Model
     }
 
     /**
-     * Egresado: aprobado en un grado marcado como último. No se guarda.
+     * Egresado según `CareerGradeRules::graduates()` (la carrera termina en su
+     * grado o el grado es el último). No se guarda.
      */
     public function isGraduated(): bool
     {
-        return $this->academic_result === AcademicResult::Approved && $this->grade->is_final;
+        return app(CareerGradeRules::class)->graduates($this);
     }
 
     /**

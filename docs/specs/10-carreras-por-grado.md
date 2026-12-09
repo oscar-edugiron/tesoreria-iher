@@ -72,6 +72,15 @@ El resumen del cierre muestra los egresados en total y desglosados por carrera y
 - El listado de matrículas de un año, en el cierre, marca con un aviso las matrículas que no cumplen la regla (carrera en un grado sin carrera, o grado con carrera obligatoria sin carrera), para corregirlas a mano con «Corregir».
 - Corregir la carrera de una matrícula con cargos sigue bloqueado, como hoy, porque las tarifas dependen de la carrera.
 
+## Configuración inicial al desplegar
+
+La migración no configura nada (ver «Datos existentes»), así que tras migrar el administrador debe hacerlo en Organización académica:
+
+1. En **Grados**, marcar «Exige carrera» en Undécimo y en Doceavo (y en cualquier otro grado que la lleve).
+2. En **Carreras**, marcar para cada carrera los grados en que se ofrece («Se ofrece en») y elegir en cuál egresa («Egresa en»).
+
+Si no se hace, matricular en esos grados con carrera se rechaza («La carrera X no se ofrece en el grado Y.»), y el cierre de año marca como incumplidas las matrículas con carrera y no aplica el egreso por carrera. No hay seeder con datos institucionales: la configuración se hace a mano en la base de trabajo.
+
 ## Permisos
 
 Sin permisos nuevos: la configuración usa `catalogs.manage` y las matrículas sus permisos actuales.
@@ -97,6 +106,6 @@ Sin permisos nuevos: la configuración usa `catalogs.manage` y las matrículas s
 - **Mensajes.** Al matricular: «El grado X no lleva carrera.», «Seleccione la carrera para el grado X.» y «La carrera Y no se ofrece en el grado X.». Al confirmar una propuesta sin carrera en un grado que la exige: «Falta elegir la carrera.»; los demás motivos son los mismos de la matrícula.
 - **Propuestas.** Editar o crear una propuesta a mano no aplica la regla: se puede guardar sin carrera y se marca «Falta elegir la carrera»; la regla se exige al confirmar. En el listado el aviso aparece en propuestas en estado «Propuesta» con decisión «Matricular» (también cuando la carrera no se ofrece en el grado; si el grado no lleva carrera pero la propuesta trae una, se muestra el motivo). Un reprobado conserva grado y carrera tal cual, aunque la matrícula original ya incumpliera la regla; en ese caso la confirmación falla con el motivo.
 - **Propuestas ya preparadas.** Una propuesta automática se considera desactualizada si el resultado de origen cambia; ahora «egresa» también cuenta como cambio de regla (sin grado esperado).
-- **Configuración.** Una carrera solo puede marcarse en grados activos (o los que ya tenía asignados) que exigen carrera. Un grado no puede dejar de exigir carrera mientras alguna carrera se ofrezca en él. Guardar una carrera sin casillas marcadas (o enviar solo el nombre) deja sus grados y su «Egresa en» vacíos. El grado y la carrera se guardan sin transacción conjunta: los grados se sincronizan justo después de guardar la carrera, ya validados.
+- **Configuración.** Una carrera solo puede marcarse en grados activos (o los que ya tenía asignados) que exigen carrera. Un grado no puede dejar de exigir carrera mientras alguna carrera se ofrezca en él. Guardar una carrera sin casillas marcadas (o enviar solo el nombre) deja sus grados y su «Egresa en» vacíos. Al guardar una carrera, el controlador abre una transacción, bloquea con `FOR UPDATE` los grados elegidos, vuelve a comprobar que siguen exigiendo carrera y entonces guarda la carrera y sincroniza sus grados; dos administradores a la vez no pueden dejar una carrera en un grado que acaba de dejar de exigirla. Al quitar «Exige carrera» a un grado se bloquea también su fila y se vuelve a comprobar que ninguna carrera se ofrezca en él. Un nombre repetido por una petición simultánea sigue saliendo como error de validación (la restricción única lo rechaza antes de escribir otra cosa; se confirma la transacción vacía y se informa el error). La prueba cubre el comportamiento normal; no hay prueba con dos conexiones reales.
 - **Datos existentes.** La migración no configura nada: todos los grados quedan con «Exige carrera» desmarcado y ninguna carrera con grados. Hasta que el administrador lo configure en Organización académica, el cierre de año marca como incumplidas las matrículas con carrera y los egresos por carrera no se aplican.
 - **Formularios.** Cada opción de carrera muestra los grados en que se ofrece, por ejemplo «BCH (Undécimo)», y una ayuda fija «De Primero a Décimo se deja sin carrera.». Sin JavaScript no se filtra la lista; el servidor valida.

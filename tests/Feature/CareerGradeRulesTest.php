@@ -11,6 +11,7 @@ use App\Models\Grade;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\AcademicYearClosing;
+use App\Services\CareerGradeRules;
 use App\Services\EnrollmentTransition;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -411,6 +412,56 @@ class CareerGradeRulesTest extends TestCase
         $this->assertSame(3, $summary['totals']['graduated']);
         $this->assertSame(3, $preview['graduated']);
         $this->assertSame(3, $summary['totals']['advancing']);
+    }
+
+    public function test_an_approved_with_a_career_that_ends_in_another_grade_in_a_grade_without_next_or_final_has_no_rule_in_both_places(): void
+    {
+        $admin = $this->administrator();
+        $dead = Grade::factory()->requiringCareer()->create(['name' => 'Sin salida', 'sort_order' => 13]);
+        $career = Career::factory()->offeredIn([$dead, $this->twelfth], $this->twelfth)->create(['name' => 'Egresa lejos']);
+        $source = $this->enroll($dead, $career, 'Aprobado');
+
+        $summary = app(AcademicYearClosing::class)->summary($this->source);
+        $preview = app(EnrollmentTransition::class)->preview($this->source, $this->target);
+        $this->prepare($admin);
+
+        $this->assertFalse(app(CareerGradeRules::class)->graduates($source));
+        $this->assertSame(1, $summary['totals']['approved_without_rule']);
+        $this->assertSame(0, $summary['totals']['graduated']);
+        $this->assertSame(0, $summary['totals']['advancing']);
+        $this->assertSame(1, $preview['without_rule']);
+        $this->assertSame(0, $preview['graduated']);
+        $this->assertSame([], $summary['graduates_by_career']);
+        $this->assertNull($this->proposalFor($source));
+    }
+
+    public function test_a_final_grade_graduates_even_if_the_career_ends_in_another_grade_in_both_places(): void
+    {
+        $admin = $this->administrator();
+        $career = Career::factory()->offeredIn([$this->eleventh, $this->twelfth], $this->eleventh)->create(['name' => 'Egresa antes']);
+        $source = $this->enroll($this->twelfth, $career, 'Aprobado');
+
+        $summary = app(AcademicYearClosing::class)->summary($this->source);
+        $preview = app(EnrollmentTransition::class)->preview($this->source, $this->target);
+        $this->prepare($admin);
+
+        $this->assertTrue(app(CareerGradeRules::class)->graduates($source));
+        $this->assertTrue($source->isGraduated());
+        $this->assertSame(1, $summary['totals']['graduated']);
+        $this->assertSame(0, $summary['totals']['approved_without_rule']);
+        $this->assertSame(1, $preview['graduated']);
+        $this->assertSame(0, $preview['without_rule']);
+        $this->assertSame([['career' => 'Egresa antes', 'grade' => 'Doceavo', 'total' => 1]], $summary['graduates_by_career']);
+        $this->assertNull($this->proposalFor($source));
+    }
+
+    public function test_is_graduated_follows_the_career_rule(): void
+    {
+        $this->assertTrue($this->enroll($this->eleventh, $this->bch, 'Aprobado')->isGraduated());
+        $this->assertFalse($this->enroll($this->eleventh, $this->btpi, 'Aprobado')->isGraduated());
+        $this->assertTrue($this->enroll($this->twelfth, $this->btpi, 'Aprobado')->isGraduated());
+        $this->assertFalse($this->enroll($this->eleventh, $this->bch, 'Reprobado')->isGraduated());
+        $this->assertFalse($this->enroll($this->eleventh, $this->bch, null)->isGraduated());
     }
 
     public function test_confirming_proposals_never_creates_or_changes_charges(): void

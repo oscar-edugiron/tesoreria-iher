@@ -41,9 +41,11 @@
                 </tbody>
                 <tfoot><tr><th colspan="6">Total de recibos</th><td class="monto">{{ \App\Support\Money::format($report['receiptsTotal']) }}</td></tr></tfoot>
             </table>
+        @endif
+        @if ($report['byCashier'] !== [])
             <h2 class="reporte-subtitulo">Subtotal por cajero</h2>
             <table class="tabla-reporte">
-                <thead><tr><th>Cajero</th><th class="monto">Recibos</th><th class="monto">Total</th></tr></thead>
+                <thead><tr><th>Cajero</th><th class="monto">Recibos y entregas</th><th class="monto">Total</th></tr></thead>
                 <tbody>
                     @foreach ($report['byCashier'] as $row)
                         <tr><td>{{ $row['name'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>
@@ -52,7 +54,7 @@
             </table>
             <h2 class="reporte-subtitulo">Subtotal por forma de pago</h2>
             <table class="tabla-reporte">
-                <thead><tr><th>Forma de pago</th><th class="monto">Recibos</th><th class="monto">Total</th></tr></thead>
+                <thead><tr><th>Forma de pago</th><th class="monto">Recibos y entregas</th><th class="monto">Total</th></tr></thead>
                 <tbody>
                     @foreach ($report['byMethod'] as $row)
                         <tr><td>{{ $row['method'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>

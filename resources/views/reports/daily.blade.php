@@ -144,10 +144,12 @@
                                 <tfoot><tr><th colspan="6">Total de recibos</th><td class="monto">{{ \App\Support\Money::format($report['receiptsTotal']) }}</td></tr></tfoot>
                             </table>
                         </div>
+                    @endif
+                    @if ($report['byCashier'] !== [])
                         <h3 class="reporte-subtitulo">Subtotal por cajero</h3>
                         <div class="tabla-contenedor">
                             <table class="tabla-reporte">
-                                <thead><tr><th>Cajero</th><th class="monto">Recibos</th><th class="monto">Total</th></tr></thead>
+                                <thead><tr><th>Cajero</th><th class="monto">Recibos y entregas</th><th class="monto">Total</th></tr></thead>
                                 <tbody>
                                     @foreach ($report['byCashier'] as $row)
                                         <tr><td>{{ $row['name'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>
@@ -158,7 +160,7 @@
                         <h3 class="reporte-subtitulo">Subtotal por forma de pago</h3>
                         <div class="tabla-contenedor">
                             <table class="tabla-reporte">
-                                <thead><tr><th>Forma de pago</th><th class="monto">Recibos</th><th class="monto">Total</th></tr></thead>
+                                <thead><tr><th>Forma de pago</th><th class="monto">Recibos y entregas</th><th class="monto">Total</th></tr></thead>
                                 <tbody>
                                     @foreach ($report['byMethod'] as $row)
                                         <tr><td>{{ $row['method'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>
@@ -179,7 +181,7 @@
                                 <tbody>
                                     @foreach ($report['subsedes'] as $contribution)
                                         <tr>
-                                            <td><a href="{{ route('subsede-contributions.show', $contribution['id']) }}">{{ $contribution['number'] }}</a></td>
+                                            <td>@can('subsede-contributions.view')<a href="{{ route('subsede-contributions.show', $contribution['id']) }}">{{ $contribution['number'] }}</a>@else{{ $contribution['number'] }}@endcan</td>
                                             <td>{{ $contribution['time'] }}</td>
                                             <td>{{ $contribution['subsede'] }}</td>
                                             <td>{{ $contribution['concept'] }}</td>
@@ -205,7 +207,7 @@
                                 <tbody>
                                     @foreach ($report['subsedesVoided'] as $contribution)
                                         <tr>
-                                            <td><a href="{{ route('subsede-contributions.show', $contribution['id']) }}">{{ $contribution['number'] }}</a></td>
+                                            <td>@can('subsede-contributions.view')<a href="{{ route('subsede-contributions.show', $contribution['id']) }}">{{ $contribution['number'] }}</a>@else{{ $contribution['number'] }}@endcan</td>
                                             <td>{{ $contribution['subsede'] }}</td>
                                             <td>{{ $contribution['concept'] }}</td>
                                             <td class="monto">{{ \App\Support\Money::format($contribution['total']) }}</td>

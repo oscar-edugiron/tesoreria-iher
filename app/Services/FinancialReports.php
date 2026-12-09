@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ChargeConceptKind;
+use App\Enums\PaymentMethod;
 use App\Enums\ReceiptStatus;
 use App\Enums\SubsedeContributionConcept;
 use App\Models\AcademicYear;
@@ -55,14 +56,17 @@ class FinancialReports
     public function __construct(private readonly DashboardSummary $dashboard) {}
 
     /**
-     * Usuarios que han emitido al menos un recibo, para el filtro de cajero.
+     * Usuarios que han emitido al menos un recibo o recibido una entrega de
+     * subsede, para el filtro de cajero.
      *
      * @return list<array{id: int, name: string}>
      */
     public function cashiers(): array
     {
         return User::query()
-            ->whereIn('id', Receipt::query()->select('received_by'))
+            ->where(fn ($query) => $query
+                ->whereIn('id', Receipt::query()->select('received_by'))
+                ->orWhereIn('id', SubsedeContribution::query()->select('received_by')))
             ->orderBy('name')
             ->orderBy('id')
             ->get(['id', 'name'])
@@ -137,14 +141,28 @@ class FinancialReports
             ->get();
 
         $subsedeTotal = '0.00';
+        $byCashier = [];
+        $byMethod = [];
 
+        // Las entregas de subsede suman por quien las recibió (nombre copiado) y
+        // como «Efectivo» (supuesto S3 de la especificación 11), para que los
+        // subtotales cuadren con el total general.
         foreach ($contributions as $contribution) {
-            $subsedeTotal = bcadd($subsedeTotal, bcadd((string) $contribution->amount, '0', 2), 2);
+            $amount = bcadd((string) $contribution->amount, '0', 2);
+            $subsedeTotal = bcadd($subsedeTotal, $amount, 2);
+
+            $cashierKey = (string) $contribution->received_by;
+            $byCashier[$cashierKey] ??= ['name' => $contribution->received_by_name, 'count' => 0, 'total' => '0.00'];
+            $byCashier[$cashierKey]['count']++;
+            $byCashier[$cashierKey]['total'] = bcadd($byCashier[$cashierKey]['total'], $amount, 2);
+
+            $method = PaymentMethod::Cash->value;
+            $byMethod[$method] ??= ['method' => $method, 'count' => 0, 'total' => '0.00'];
+            $byMethod[$method]['count']++;
+            $byMethod[$method]['total'] = bcadd($byMethod[$method]['total'], $amount, 2);
         }
 
         $total = '0.00';
-        $byCashier = [];
-        $byMethod = [];
         $rows = [];
 
         foreach ($receipts as $receipt) {

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +30,10 @@ class CatalogController extends Controller
      * @var list<string>
      */
     public const KEYS = ['grades', 'careers', 'shifts', 'sections'];
+
+    private const CAREER_GRADES_MESSAGE = 'Una carrera solo puede ofrecerse en grados que exigen carrera.';
+
+    private const GRADE_HAS_CAREERS_MESSAGE = 'Hay carreras que se ofrecen en este grado. Quítelas de esas carreras antes de dejar de exigir carrera.';
 
     /**
      * Modelo y textos en español de cada catálogo. `feminine` define el género
@@ -173,29 +178,90 @@ class CatalogController extends Controller
     }
 
     /**
-     * Crea o actualiza el elemento; en carreras, sincroniza después los grados
-     * en que se ofrece (ya validados). `grade_ids` no es columna. Sin
-     * transacción, para que un nombre repetido por una petición simultánea se
-     * rechace igual que en los demás catálogos.
+     * Crea o actualiza el elemento. En carreras, bloquea los grados elegidos
+     * (`FOR UPDATE`), vuelve a comprobar que exigen carrera y guarda y
+     * sincroniza todo en una transacción, de modo que un grado no deje de
+     * exigir carrera entre la validación y el guardado. `grade_ids` no es
+     * columna. Un nombre repetido por una petición simultánea lo rechaza la
+     * restricción única y sale de la transacción como error de validación
+     * (ver `saveRejectingDuplicateName()`).
      *
      * @param  array<string, mixed>  $data
      */
     private function saveWithCareerGrades(string $catalog, ?Model $item, array $data): Model
     {
-        $gradeIds = $data['grade_ids'] ?? null;
+        $gradeIds = array_map('intval', $data['grade_ids'] ?? []);
         unset($data['grade_ids']);
 
-        if ($item === null) {
-            $item = $this->modelFor($catalog)::create($data);
-        } else {
+        if ($catalog !== 'careers') {
+            if ($item === null) {
+                return $this->modelFor($catalog)::create($data);
+            }
+
+            if ($item instanceof Grade && ! ($data['requires_career'] ?? true)) {
+                return $this->saveInTransaction($catalog, function () use ($item, $data): Model {
+                    $locked = Grade::query()->whereKey($item->getKey())->lockForUpdate()->firstOrFail();
+
+                    if ($locked->careers()->exists()) {
+                        throw ValidationException::withMessages(['requires_career' => self::GRADE_HAS_CAREERS_MESSAGE]);
+                    }
+
+                    $item->update($data);
+
+                    return $item;
+                });
+            }
+
             $item->update($data);
+
+            return $item;
         }
 
-        if ($item instanceof Career) {
-            $item->grades()->sync($gradeIds ?? []);
+        return $this->saveInTransaction($catalog, function () use ($item, $data, $gradeIds): Model {
+            if ($gradeIds !== []) {
+                $locked = Grade::query()->whereIn('id', $gradeIds)->orderBy('id')->lockForUpdate()->get();
+
+                if ($locked->count() !== count($gradeIds) || $locked->contains(fn (Grade $grade): bool => ! $grade->requires_career)) {
+                    throw ValidationException::withMessages(['grade_ids' => self::CAREER_GRADES_MESSAGE]);
+                }
+            }
+
+            if ($item === null) {
+                $item = Career::create($data);
+            } else {
+                $item->update($data);
+            }
+
+            $item->grades()->sync($gradeIds);
+
+            return $item;
+        });
+    }
+
+    /**
+     * Ejecuta el guardado en una transacción. Si la restricción única rechaza
+     * el nombre, no se había escrito nada más: se confirma la transacción vacía
+     * y se informa como error de validación (igual que fuera de transacción).
+     *
+     * @param  Closure(): Model  $save
+     *
+     * @throws ValidationException
+     */
+    private function saveInTransaction(string $catalog, Closure $save): Model
+    {
+        $saved = DB::transaction(function () use ($save): ?Model {
+            try {
+                return $save();
+            } catch (UniqueConstraintViolationException) {
+                return null;
+            }
+        });
+
+        if ($saved === null) {
+            throw ValidationException::withMessages(['name' => $this->duplicateMessage($catalog)]);
         }
 
-        return $item;
+        return $saved;
     }
 
     /**
@@ -292,7 +358,7 @@ class CatalogController extends Controller
         }
 
         if ($catalog === 'grades' && ! $data['requires_career'] && $current instanceof Grade && $current->careers()->exists()) {
-            throw ValidationException::withMessages(['requires_career' => 'Hay carreras que se ofrecen en este grado. Quítelas de esas carreras antes de dejar de exigir carrera.']);
+            throw ValidationException::withMessages(['requires_career' => self::GRADE_HAS_CAREERS_MESSAGE]);
         }
 
         if ($catalog === 'grades' && $data['is_final'] && ($data['next_grade_id'] ?? null) !== null) {
@@ -315,7 +381,7 @@ class CatalogController extends Controller
         $gradeIds = array_map('intval', $data['grade_ids'] ?? []);
 
         if ($gradeIds !== [] && Grade::query()->whereIn('id', $gradeIds)->where('requires_career', false)->exists()) {
-            throw ValidationException::withMessages(['grade_ids' => 'Una carrera solo puede ofrecerse en grados que exigen carrera.']);
+            throw ValidationException::withMessages(['grade_ids' => self::CAREER_GRADES_MESSAGE]);
         }
 
         $finalGradeId = $data['final_grade_id'] ?? null;
