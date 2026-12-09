@@ -148,7 +148,12 @@
                                                 <td>{{ $enrollment->student->last_names }}, {{ $enrollment->student->first_names }}</td>
                                                 <td>{{ $enrollment->student->dni ?? '—' }}</td>
                                                 <td>{{ $enrollment->grade->name }}</td>
-                                                <td>{{ $enrollment->career?->name ?? '—' }}</td>
+                                                <td>
+                                                    {{ $enrollment->career?->name ?? '—' }}
+                                                    @if (isset($careerWarnings[$enrollment->id]))
+                                                        <br><small class="aviso-fila">{{ $careerWarnings[$enrollment->id] }} Corríjala con «Corregir».</small>
+                                                    @endif
+                                                </td>
                                                 <td>{{ $enrollment->section?->name ?? '—' }}</td>
                                                 <td>
                                                     @if ($enrollment->isWithdrawn())

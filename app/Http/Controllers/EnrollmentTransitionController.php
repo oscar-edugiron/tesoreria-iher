@@ -76,6 +76,7 @@ class EnrollmentTransitionController extends Controller
             'year' => $academicYear,
             'proposals' => $proposals,
             'balances' => $proposals === null ? [] : $this->transition->previousBalances($proposals->getCollection()),
+            'careerWarnings' => $proposals === null ? [] : $this->transition->careerWarnings($proposals->getCollection()),
             'unproposed' => $withoutProposal ? $this->transition->enrollmentsWithoutProposal($academicYear, $gradeId) : collect(),
             'withoutProposal' => $withoutProposal,
             'grades' => Grade::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
@@ -232,7 +233,7 @@ class EnrollmentTransitionController extends Controller
 
         return [
             'grades' => Grade::query()->where($usable('grade_id'))->orderBy('sort_order')->orderBy('name')->get(),
-            'careers' => Career::query()->where($usable('career_id'))->orderBy('name')->get(),
+            'careers' => Career::query()->where($usable('career_id'))->with(['grades' => fn ($grades) => $grades->orderBy('sort_order')->orderBy('name')])->orderBy('name')->get(),
             'shifts' => Shift::query()->where($usable('shift_id'))->orderBy('name')->get(),
             'sections' => Section::query()->where($usable('section_id'))->orderBy('name')->get(),
         ];

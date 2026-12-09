@@ -224,7 +224,7 @@ class EnrollmentController extends Controller
         return [
             'academicYears' => AcademicYear::query()->where($usable('academic_year_id'))->orderByDesc('year')->get(),
             'grades' => Grade::query()->where($usable('grade_id'))->orderBy('sort_order')->orderBy('name')->get(),
-            'careers' => Career::query()->where($usable('career_id'))->orderBy('name')->get(),
+            'careers' => Career::query()->where($usable('career_id'))->with(['grades' => fn ($grades) => $grades->orderBy('sort_order')->orderBy('name')])->orderBy('name')->get(),
             'shifts' => Shift::query()->where($usable('shift_id'))->orderBy('name')->get(),
             'sections' => Section::query()->where($usable('section_id'))->orderBy('name')->get(),
         ];

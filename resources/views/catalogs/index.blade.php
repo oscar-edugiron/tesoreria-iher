@@ -82,7 +82,7 @@
                     </div>
                     <div class="tabla-contenedor">
                         <table>
-                            <thead><tr><th>Nombre</th>@if ($hasSortOrder)<th>Orden</th><th>Al aprobar</th>@endif<th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <thead><tr><th>Nombre</th>@if ($hasSortOrder)<th>Orden</th><th>Al aprobar</th><th>Carrera</th>@endif @if ($catalog === 'careers')<th>Se ofrece en</th><th>Egresa en</th>@endif<th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
                             <tbody>
                                 @forelse ($items as $item)
                                     <tr>
@@ -98,6 +98,13 @@
                                                     <span class="insignia insignia-gris">Sin regla</span>
                                                 @endif
                                             </td>
+                                        @endif
+                                        @if ($hasSortOrder)
+                                            <td>{{ $item->requires_career ? 'Obligatoria' : '—' }}</td>
+                                        @endif
+                                        @if ($catalog === 'careers')
+                                            <td>{{ $item->grades->isEmpty() ? '—' : $item->grades->pluck('name')->implode(', ') }}</td>
+                                            <td>{{ $item->finalGrade?->name ?? '—' }}</td>
                                         @endif
                                         <td><span class="insignia {{ $item->is_active ? 'insignia-verde' : 'insignia-gris' }}">{{ $item->is_active ? 'Activo' : 'Inactivo' }}</span></td>
                                         <td class="celda-acciones">
@@ -118,7 +125,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ $hasSortOrder ? 5 : 3 }}">No hay registros en este catálogo.</td></tr>
+                                    <tr><td colspan="{{ $hasSortOrder ? 6 : ($catalog === 'careers' ? 5 : 3) }}">No hay registros en este catálogo.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

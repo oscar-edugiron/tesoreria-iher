@@ -23,6 +23,8 @@ class AcademicYearClosing
 
     public const CLOSED_MESSAGE = 'Los resultados de este año están cerrados.';
 
+    public function __construct(private readonly CareerGradeRules $careerRules) {}
+
     /**
      * Años académicos del más reciente al más antiguo, con cuántas matrículas
      * tienen, cuántas siguen sin resultado y si sus resultados están cerrados.
@@ -64,7 +66,7 @@ class AcademicYearClosing
             ->where('enrollments.academic_year_id', $year->id)
             ->when($gradeId !== null, fn ($query) => $query->where('enrollments.grade_id', $gradeId))
             ->when($sectionId !== null, fn ($query) => $query->where('enrollments.section_id', $sectionId))
-            ->with(['student', 'grade', 'career', 'section'])
+            ->with(['student', 'grade.careers', 'career', 'section'])
             ->orderBy('grades.sort_order')
             ->orderBy('grades.name')
             ->orderByRaw('sections.name IS NULL')
@@ -78,11 +80,14 @@ class AcademicYearClosing
 
     /**
      * Totales del año y por grado (solo grados con matrículas):
-     * aprobados que avanzan (grado con siguiente), egresados (grado final),
-     * aprobados en grado sin regla, reprobados, retirados, pendientes
+     * egresados (carrera que termina en su grado o grado final, la misma regla
+     * que `CareerGradeRules::graduates()`), aprobados que avanzan (no egresan y
+     * su grado tiene siguiente), aprobados en grado sin regla, reprobados, retirados, pendientes
      * (matriculados sin resultado) y total.
      *
-     * @return array{totals: array<string, int>, grades: list<array<string, int|string>>}
+     * También desglosa los egresados por carrera y grado (`graduates_by_career`).
+     *
+     * @return array{totals: array<string, int>, grades: list<array<string, int|string>>, graduates_by_career: list<array{career: string, grade: string, total: int}>}
      */
     public function summary(AcademicYear $year): array
     {
@@ -90,18 +95,20 @@ class AcademicYearClosing
         $withdrawn = EnrollmentStatus::Withdrawn->value;
         $approved = AcademicResult::Approved->value;
         $failed = AcademicResult::Failed->value;
+        $graduates = CareerGradeRules::graduatesSql();
 
         $rows = DB::table('enrollments')
             ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->leftJoin('careers', 'careers.id', '=', 'enrollments.career_id')
             ->where('enrollments.academic_year_id', $year->id)
             ->groupBy('grades.id', 'grades.name', 'grades.sort_order')
             ->orderBy('grades.sort_order')
             ->orderBy('grades.name')
             ->orderBy('grades.id')
             ->selectRaw("grades.id, grades.name,
-                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND grades.next_grade_id IS NOT NULL), 0) AS advancing,
-                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND grades.is_final = 1), 0) AS graduated,
-                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND grades.next_grade_id IS NULL AND grades.is_final = 0), 0) AS approved_without_rule,
+                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND NOT {$graduates} AND grades.next_grade_id IS NOT NULL), 0) AS advancing,
+                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND {$graduates}), 0) AS graduated,
+                COALESCE(SUM(enrollments.academic_result = '{$approved}' AND NOT {$graduates} AND grades.next_grade_id IS NULL), 0) AS approved_without_rule,
                 COALESCE(SUM(enrollments.academic_result = '{$failed}'), 0) AS failed,
                 COALESCE(SUM(enrollments.status = '{$withdrawn}'), 0) AS withdrawn,
                 COALESCE(SUM(enrollments.status = '{$enrolled}' AND enrollments.academic_result IS NULL), 0) AS pending,
@@ -123,7 +130,46 @@ class AcademicYearClosing
             $grades[] = $grade;
         }
 
-        return ['totals' => $totals, 'grades' => $grades];
+        $byCareer = DB::table('enrollments')
+            ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->leftJoin('careers', 'careers.id', '=', 'enrollments.career_id')
+            ->where('enrollments.academic_year_id', $year->id)
+            ->where('enrollments.academic_result', $approved)
+            ->whereRaw($graduates)
+            ->groupBy('careers.id', 'careers.name', 'grades.id', 'grades.name', 'grades.sort_order')
+            ->orderByRaw('careers.name IS NULL')
+            ->orderBy('careers.name')
+            ->orderBy('grades.sort_order')
+            ->orderBy('grades.id')
+            ->selectRaw('careers.name AS career, grades.name AS grade, COUNT(*) AS total')
+            ->get()
+            ->map(fn (object $row): array => ['career' => $row->career ?? 'Sin carrera', 'grade' => $row->grade, 'total' => (int) $row->total])
+            ->all();
+
+        return ['totals' => $totals, 'grades' => $grades, 'graduates_by_career' => $byCareer];
+    }
+
+    /**
+     * Matrículas que no cumplen la regla de carrera del grado (carrera en un
+     * grado que no la lleva, o grado que la exige sin una válida), con el
+     * motivo. Requiere `grade.careers` y `career` cargados.
+     *
+     * @param  iterable<Enrollment>  $enrollments
+     * @return array<int, string> Por id de matrícula.
+     */
+    public function careerWarnings(iterable $enrollments): array
+    {
+        $warnings = [];
+
+        foreach ($enrollments as $enrollment) {
+            $message = $this->careerRules->violation($enrollment->grade, $enrollment->career);
+
+            if ($message !== null) {
+                $warnings[$enrollment->getKey()] = $message;
+            }
+        }
+
+        return $warnings;
     }
 
     /**

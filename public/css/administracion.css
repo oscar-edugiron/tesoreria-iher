@@ -2057,3 +2057,8 @@ td.celda-botones-envolver {
     min-width: 13rem;
     white-space: normal;
 }
+
+.aviso-fila {
+    color: var(--rojo, #b42318);
+    font-weight: 600;
+}

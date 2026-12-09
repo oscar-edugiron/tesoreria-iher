@@ -223,6 +223,9 @@
                                                     @if ($proposal->grade)
                                                         {{ $proposal->targetAcademicYear->year }} · {{ $proposal->grade->name }}
                                                         <br><small>{{ $proposal->career?->name ?? 'Sin carrera' }} · {{ $proposal->shift?->name ?? 'Sin jornada' }} · {{ $proposal->section?->name ?? 'Sin sección' }}</small>
+                                                        @if (isset($careerWarnings[$proposal->id]))
+                                                            <br><span class="insignia insignia-roja">{{ $careerWarnings[$proposal->id] }}</span>
+                                                        @endif
                                                     @else
                                                         {{ $proposal->targetAcademicYear->year }} · —
                                                     @endif

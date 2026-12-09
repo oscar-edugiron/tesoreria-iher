@@ -40,6 +40,8 @@ class EnrollmentTransition
 
     private const CONFIRM_ATTEMPTS = 3;
 
+    public function __construct(private readonly CareerGradeRules $careerRules) {}
+
     /**
      * Años posteriores al de origen, del más cercano al más lejano.
      *
@@ -120,9 +122,11 @@ class EnrollmentTransition
 
         $enrollments = Enrollment::query()
             ->where('academic_year_id', $source->getKey())
-            ->with('grade:id,next_grade_id,is_final')
+            ->with(['grade:id,name,next_grade_id,is_final,requires_career', 'career:id,name,final_grade_id'])
             ->orderBy('id')
             ->get();
+
+        $nextGrades = Grade::query()->with('careers')->whereIn('id', $enrollments->pluck('grade.next_grade_id')->filter()->unique())->get()->keyBy('id');
 
         foreach ($enrollments as $enrollment) {
             if ($withProposal->has($enrollment->id)) {
@@ -144,15 +148,18 @@ class EnrollmentTransition
             }
 
             $gradeId = null;
+            $careerId = $enrollment->career_id;
 
+            // Orden de la especificación 10: egresa (carrera o último grado), avanza, sin regla.
             if ($enrollment->academic_result === null) {
                 $counts['pending']++;
             } elseif ($enrollment->academic_result === AcademicResult::Failed) {
                 $gradeId = $enrollment->grade_id;
+            } elseif ($this->careerRules->graduates($enrollment)) {
+                $counts['graduated']++;
             } elseif ($enrollment->grade->next_grade_id !== null) {
                 $gradeId = $enrollment->grade->next_grade_id;
-            } elseif ($enrollment->grade->is_final) {
-                $counts['graduated']++;
+                $careerId = $this->careerRules->careerForAdvance($enrollment->career, $nextGrades->get($gradeId) ?? Grade::query()->with('careers')->findOrFail($gradeId));
             } else {
                 $counts['without_rule']++;
             }
@@ -166,7 +173,7 @@ class EnrollmentTransition
                 'source_enrollment_id' => $enrollment->id,
                 'student_id' => $enrollment->student_id,
                 'grade_id' => $gradeId,
-                'career_id' => $enrollment->career_id,
+                'career_id' => $careerId,
                 'shift_id' => $enrollment->shift_id,
                 'section_id' => $enrollment->section_id,
             ];
@@ -406,7 +413,7 @@ class EnrollmentTransition
      */
     private function staleSourceReason(EnrollmentProposal $proposal): ?string
     {
-        $source = Enrollment::query()->lockForUpdate()->with('grade:id,next_grade_id')->findOrFail($proposal->source_enrollment_id);
+        $source = Enrollment::query()->lockForUpdate()->with(['grade', 'career'])->findOrFail($proposal->source_enrollment_id);
 
         // Una propuesta creada o editada a mano es una decisión deliberada (por
         // ejemplo, un retirado que regresa): no se compara con el origen.
@@ -422,7 +429,11 @@ class EnrollmentTransition
             return 'La matrícula de origen ya no tiene resultado académico.';
         }
 
-        $expectedGradeId = $source->academic_result === AcademicResult::Failed ? $source->grade_id : $source->grade->next_grade_id;
+        $expectedGradeId = match (true) {
+            $source->academic_result === AcademicResult::Failed => $source->grade_id,
+            $this->careerRules->graduates($source) => null,
+            default => $source->grade->next_grade_id,
+        };
 
         return $expectedGradeId === $proposal->grade_id ? null : 'El resultado de la matrícula de origen cambió; revise la propuesta.';
     }
@@ -439,7 +450,7 @@ class EnrollmentTransition
     /**
      * Motivo por el que la propuesta no se puede convertir en matrícula: el
      * grado y los catálogos elegidos deben estar activos, igual que al
-     * matricular a mano.
+     * matricular a mano, y la carrera debe cumplir la regla del grado.
      */
     private function unusableReason(EnrollmentProposal $proposal): ?string
     {
@@ -468,7 +479,10 @@ class EnrollmentTransition
             }
         }
 
-        return null;
+        return $this->careerRules->proposalViolation(
+            Grade::query()->with('careers')->find($proposal->grade_id),
+            $proposal->career_id === null ? null : Career::query()->find($proposal->career_id),
+        );
     }
 
     private function createEnrollment(EnrollmentProposal $proposal, string $enrolledOn): Enrollment
@@ -523,7 +537,7 @@ class EnrollmentTransition
             ->when(($filters['grade'] ?? null) !== null, fn ($query) => $query->where('enrollments.grade_id', $filters['grade']))
             ->when(($filters['status'] ?? null) !== null, fn ($query) => $query->where('enrollment_proposals.status', $filters['status']))
             ->when(($filters['decision'] ?? null) !== null, fn ($query) => $query->where('enrollment_proposals.decision', $filters['decision']))
-            ->with(['student', 'sourceEnrollment.grade', 'targetAcademicYear', 'grade', 'career', 'shift', 'section'])
+            ->with(['student', 'sourceEnrollment.grade', 'targetAcademicYear', 'grade.careers', 'career', 'shift', 'section'])
             ->orderBy('grades.sort_order')
             ->orderBy('grades.name')
             ->orderBy('students.last_names')
@@ -531,6 +545,37 @@ class EnrollmentTransition
             ->orderBy('enrollment_proposals.id')
             ->paginate(self::PAGE_SIZE)
             ->withQueryString();
+    }
+
+    /**
+     * Aviso de carrera de cada propuesta pendiente que matricula: «Falta elegir
+     * la carrera» si el grado la exige y no hay una válida; si no, el motivo de
+     * la regla (por ejemplo, carrera en un grado que no la lleva). Las
+     * propuestas sin aviso no aparecen. Requiere `grade.careers` y `career`
+     * cargados.
+     *
+     * @param  Collection<int, EnrollmentProposal>  $proposals
+     * @return array<int, string> Por id de propuesta.
+     */
+    public function careerWarnings(Collection $proposals): array
+    {
+        $warnings = [];
+
+        foreach ($proposals as $proposal) {
+            if (! $proposal->isProposed() || $proposal->decision !== ProposalDecision::Enroll || $proposal->grade === null) {
+                continue;
+            }
+
+            $message = $this->careerRules->violation($proposal->grade, $proposal->career);
+
+            if ($message === null) {
+                continue;
+            }
+
+            $warnings[$proposal->getKey()] = $proposal->grade->requires_career ? 'Falta elegir la carrera' : $message;
+        }
+
+        return $warnings;
     }
 
     /**

@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Career;
 use App\Models\Enrollment;
+use App\Models\Grade;
 use App\Models\Student;
+use App\Services\CareerGradeRules;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -124,6 +127,7 @@ abstract class EnrollmentRequest extends FormRequest
     public function after(): array
     {
         return [
+            fn (Validator $validator) => $this->validateCareerRule($validator),
             function (Validator $validator): void {
                 $enrollment = $this->currentEnrollment();
 
@@ -139,5 +143,34 @@ abstract class EnrollmentRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    /**
+     * La carrera debe cumplir la regla del grado (especificación 10). Al
+     * corregir solo se comprueba si cambian el grado o la carrera: una
+     * matrícula antigua que no la cumple puede seguir corrigiéndose en lo demás.
+     */
+    private function validateCareerRule(Validator $validator): void
+    {
+        if ($validator->errors()->hasAny(['grade_id', 'career_id'])) {
+            return;
+        }
+
+        $enrollment = $this->currentEnrollment();
+        $gradeId = (int) $this->input('grade_id');
+        $careerId = $this->filled('career_id') ? (int) $this->input('career_id') : null;
+
+        if ($enrollment !== null && $enrollment->grade_id === $gradeId && $enrollment->career_id === $careerId) {
+            return;
+        }
+
+        $message = app(CareerGradeRules::class)->violation(
+            Grade::query()->with('careers')->find($gradeId),
+            $careerId === null ? null : Career::query()->find($careerId),
+        );
+
+        if ($message !== null) {
+            $validator->errors()->add('career_id', $message);
+        }
     }
 }

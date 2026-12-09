@@ -54,6 +54,7 @@ class CatalogController extends Controller
 
         $items = $model::query()
             ->when($catalog === 'grades', fn (Builder $query) => $query->with('nextGrade')->orderBy('sort_order'))
+            ->when($catalog === 'careers', fn (Builder $query) => $query->with(['grades' => fn ($grades) => $grades->orderBy('sort_order')->orderBy('name'), 'finalGrade']))
             ->orderBy('name')
             ->orderBy('id')
             ->get();
@@ -63,7 +64,7 @@ class CatalogController extends Controller
 
     public function create(string $catalog): View
     {
-        return view('catalogs.create', $this->viewData($catalog) + ['nextGradeOptions' => $this->nextGradeOptions($catalog, null)]);
+        return view('catalogs.create', $this->viewData($catalog) + ['nextGradeOptions' => $this->nextGradeOptions($catalog, null), 'careerGradeOptions' => $this->careerGradeOptions($catalog, null)]);
     }
 
     public function store(Request $request, string $catalog): RedirectResponse
@@ -71,7 +72,7 @@ class CatalogController extends Controller
         $model = $this->modelFor($catalog);
         $data = $this->validatedData($request, $catalog, null);
 
-        $this->saveRejectingDuplicateName($catalog, fn (): Model => $model::create($data));
+        $this->saveRejectingDuplicateName($catalog, fn (): Model => $this->saveWithCareerGrades($catalog, null, $data));
 
         return $this->backToIndex($catalog, 'creado');
     }
@@ -80,7 +81,7 @@ class CatalogController extends Controller
     {
         $item = $this->findItem($catalog, $id);
 
-        return view('catalogs.edit', $this->viewData($catalog) + ['item' => $item, 'nextGradeOptions' => $this->nextGradeOptions($catalog, $item)]);
+        return view('catalogs.edit', $this->viewData($catalog) + ['item' => $item, 'nextGradeOptions' => $this->nextGradeOptions($catalog, $item), 'careerGradeOptions' => $this->careerGradeOptions($catalog, $item)]);
     }
 
     public function update(Request $request, string $catalog, int $id): RedirectResponse
@@ -88,7 +89,7 @@ class CatalogController extends Controller
         $item = $this->findItem($catalog, $id);
         $data = $this->validatedData($request, $catalog, $item);
 
-        $this->saveRejectingDuplicateName($catalog, fn (): bool => $item->update($data));
+        $this->saveRejectingDuplicateName($catalog, fn (): Model => $this->saveWithCareerGrades($catalog, $item, $data));
 
         return $this->backToIndex($catalog, 'actualizado');
     }
@@ -144,6 +145,57 @@ class CatalogController extends Controller
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * Grados que se ofrecen como casillas «Se ofrece en» de una carrera: los
+     * activos y, al editar, los ya asignados aunque estén inactivos.
+     *
+     * @return Collection<int, Grade>
+     */
+    private function careerGradeOptions(string $catalog, ?Model $current): Collection
+    {
+        if ($catalog !== 'careers') {
+            return new Collection;
+        }
+
+        return Grade::query()
+            ->where(function (Builder $query) use ($current): void {
+                $query->where('is_active', true);
+
+                if ($current instanceof Career) {
+                    $query->orWhereIn('id', $current->grades()->select('grades.id'));
+                }
+            })
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Crea o actualiza el elemento; en carreras, sincroniza después los grados
+     * en que se ofrece (ya validados). `grade_ids` no es columna. Sin
+     * transacción, para que un nombre repetido por una petición simultánea se
+     * rechace igual que en los demás catálogos.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function saveWithCareerGrades(string $catalog, ?Model $item, array $data): Model
+    {
+        $gradeIds = $data['grade_ids'] ?? null;
+        unset($data['grade_ids']);
+
+        if ($item === null) {
+            $item = $this->modelFor($catalog)::create($data);
+        } else {
+            $item->update($data);
+        }
+
+        if ($item instanceof Career) {
+            $item->grades()->sync($gradeIds ?? []);
+        }
+
+        return $item;
     }
 
     /**
@@ -205,13 +257,72 @@ class CatalogController extends Controller
             ];
         }
 
+        if ($catalog === 'careers') {
+            $rules['grade_ids'] = ['nullable', 'array'];
+            $rules['grade_ids.*'] = ['integer', 'distinct', Rule::exists('grades', 'id')->where(function ($query) use ($current): void {
+                $query->where(function ($query) use ($current): void {
+                    $query->where('is_active', true);
+
+                    if ($current instanceof Career) {
+                        $query->orWhereIn('id', $current->grades()->select('grades.id'));
+                    }
+                });
+            })];
+            $rules['final_grade_id'] = ['nullable', 'integer'];
+            $messages += [
+                'grade_ids.array' => 'Los grados en que se ofrece la carrera no son válidos.',
+                'grade_ids.*.integer' => 'Seleccione grados válidos para la carrera.',
+                'grade_ids.*.distinct' => 'Seleccione grados válidos para la carrera.',
+                'grade_ids.*.exists' => 'Seleccione grados válidos para la carrera.',
+                'final_grade_id.integer' => 'El grado en que egresa no es válido.',
+            ];
+        }
+
+        if ($catalog === 'grades') {
+            $request->merge(['requires_career' => $request->has('requires_career') ? $request->input('requires_career') : false]);
+            $rules['requires_career'] = ['boolean'];
+            $messages['requires_career.boolean'] = 'El valor de «Exige carrera» no es válido.';
+        }
+
         $data = $request->validate($rules, $messages);
+
+        if ($catalog === 'careers') {
+            $this->validateCareerGrades($data);
+            $data['final_grade_id'] = $data['final_grade_id'] ?? null;
+        }
+
+        if ($catalog === 'grades' && ! $data['requires_career'] && $current instanceof Grade && $current->careers()->exists()) {
+            throw ValidationException::withMessages(['requires_career' => 'Hay carreras que se ofrecen en este grado. Quítelas de esas carreras antes de dejar de exigir carrera.']);
+        }
 
         if ($catalog === 'grades' && $data['is_final'] && ($data['next_grade_id'] ?? null) !== null) {
             throw ValidationException::withMessages(['is_final' => 'Un grado no puede tener grado siguiente y ser el último grado a la vez.']);
         }
 
         return $data;
+    }
+
+    /**
+     * Una carrera solo se ofrece en grados que exigen carrera y egresa en uno
+     * de los grados en que se ofrece.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function validateCareerGrades(array $data): void
+    {
+        $gradeIds = array_map('intval', $data['grade_ids'] ?? []);
+
+        if ($gradeIds !== [] && Grade::query()->whereIn('id', $gradeIds)->where('requires_career', false)->exists()) {
+            throw ValidationException::withMessages(['grade_ids' => 'Una carrera solo puede ofrecerse en grados que exigen carrera.']);
+        }
+
+        $finalGradeId = $data['final_grade_id'] ?? null;
+
+        if ($finalGradeId !== null && ! in_array((int) $finalGradeId, $gradeIds, true)) {
+            throw ValidationException::withMessages(['final_grade_id' => 'El grado en que egresa debe ser uno de los grados en que se ofrece la carrera.']);
+        }
     }
 
     private function duplicateMessage(string $catalog): string

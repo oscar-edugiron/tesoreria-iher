@@ -46,9 +46,13 @@ class EnrollmentChargeLockTest extends TestCase
         ], $overrides);
     }
 
-    private function enrollmentWithCharge(bool $voided = false): Enrollment
+    private function enrollmentWithCharge(bool $voided = false, bool $legacyCareer = false): Enrollment
     {
-        $enrollment = Enrollment::factory()->create(['career_id' => Career::factory()->create()->id]);
+        // Normalmente el grado exige carrera y la ofrece: así el bloqueo por cargos es lo único que puede rechazar el cambio.
+        // La matrícula «antigua» tiene carrera en un grado que no la lleva; quitarla cumple la regla y solo la frena el bloqueo.
+        $grade = $legacyCareer ? Grade::factory()->create() : Grade::factory()->requiringCareer()->create();
+        $career = $legacyCareer ? Career::factory()->create() : Career::factory()->offeredIn([$grade])->create();
+        $enrollment = Enrollment::factory()->create(['grade_id' => $grade->id, 'career_id' => $career->id]);
         $factory = Charge::factory()->monthly(3);
         $charge = ($voided ? $factory->voided() : $factory)->create(['enrollment_id' => $enrollment->id, 'student_id' => $enrollment->student_id]);
         $this->assertSame($enrollment->id, $charge->enrollment_id);
@@ -71,8 +75,9 @@ class EnrollmentChargeLockTest extends TestCase
         $enrollment = $this->enrollmentWithCharge();
         $new = match ($field) {
             'academic_year_id' => AcademicYear::factory()->create()->id,
-            'grade_id' => Grade::factory()->create()->id,
-            'career_id' => Career::factory()->create()->id,
+            // El grado nuevo también ofrece la carrera actual, y la carrera nueva se ofrece en el grado actual.
+            'grade_id' => tap(Grade::factory()->requiringCareer()->create(), fn (Grade $grade) => $enrollment->career->grades()->attach($grade))->id,
+            'career_id' => Career::factory()->offeredIn([$enrollment->grade])->create()->id,
         };
 
         $this->actingAs($admin)->from(route('enrollments.edit', $enrollment))
@@ -86,7 +91,7 @@ class EnrollmentChargeLockTest extends TestCase
     public function test_removing_the_career_is_also_a_change_when_the_enrollment_has_charges(): void
     {
         $admin = $this->administrator();
-        $enrollment = $this->enrollmentWithCharge();
+        $enrollment = $this->enrollmentWithCharge(legacyCareer: true);
 
         $this->actingAs($admin)->put(route('enrollments.update', $enrollment), $this->sameData($enrollment, ['career_id' => null]))
             ->assertSessionHasErrors(['academic_year_id' => self::MESSAGE]);

@@ -139,6 +139,27 @@
                         </div>
                     @endif
                 </section>
+                <section class="panel" aria-labelledby="titulo-egresados">
+                    <h2 id="titulo-egresados">Egresados por carrera</h2>
+                    @if ($graduates_by_career === [])
+                        <p class="grafico-vacio">No hay egresados en este año.</p>
+                    @else
+                        <div class="tabla-contenedor">
+                            <table class="tabla-reporte">
+                                <thead><tr><th>Carrera · Grado</th><th>Egresados</th></tr></thead>
+                                <tbody>
+                                    @foreach ($graduates_by_career as $row)
+                                        <tr>
+                                            <td>{{ $row['career'] }} · {{ $row['grade'] }}</td>
+                                            <td>{{ $row['total'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                                <tfoot><tr><th>Total</th><th>{{ $totals['graduated'] }}</th></tr></tfoot>
+                            </table>
+                        </div>
+                    @endif
+                </section>
                 <div class="acciones">
                     <a class="boton boton-secundario" href="{{ route('year-closing.results', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
                     @can('enrollment-transition.prepare')

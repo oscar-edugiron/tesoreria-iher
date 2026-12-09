@@ -90,6 +90,28 @@
                             </div>
                             <div class="campo casilla"><input id="is_final" type="checkbox" name="is_final" value="1" @checked((bool) old('is_final', $item->is_final))><label for="is_final">Es el último grado (egresa)</label></div>
                             <p class="ayuda-campo">Un estudiante aprobado en este grado egresa. No puede tener grado siguiente.</p>
+                            <div class="campo casilla"><input id="requires_career" type="checkbox" name="requires_career" value="1" @checked((bool) old('requires_career', $item->requires_career))><label for="requires_career">Exige carrera</label></div>
+                            <p class="ayuda-campo">Toda matrícula de este grado debe llevar una de las carreras que se ofrecen en él. Si no se marca, las matrículas del grado no llevan carrera.</p>
+                        @endif
+                        @if ($catalog === 'careers')
+                            @php($selectedGradeIds = array_map('intval', (array) old('grade_ids', $item->grades->pluck('id')->all())))
+                            <fieldset class="campo">
+                                <legend>Se ofrece en</legend>
+                                @foreach ($careerGradeOptions as $option)
+                                    <div class="campo casilla"><input id="grade_{{ $option->id }}" type="checkbox" name="grade_ids[]" value="{{ $option->id }}" @checked(in_array($option->id, $selectedGradeIds, true))><label for="grade_{{ $option->id }}">{{ $option->name }}{{ $option->is_active ? '' : ' (inactivo)' }}{{ $option->requires_career ? '' : ' (no exige carrera)' }}</label></div>
+                                @endforeach
+                                <p class="ayuda-campo">Solo pueden marcarse grados que exigen carrera.</p>
+                            </fieldset>
+                            <div class="campo">
+                                <label for="final_grade_id">Egresa en</label>
+                                <select id="final_grade_id" name="final_grade_id">
+                                    <option value="">—</option>
+                                    @foreach ($careerGradeOptions as $option)
+                                        <option value="{{ $option->id }}" @selected((string) old('final_grade_id', $item->final_grade_id) === (string) $option->id)>{{ $option->name }}{{ $option->is_active ? '' : ' (inactivo)' }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="ayuda-campo">Grado en que termina un estudiante aprobado de esta carrera. Debe ser uno de los grados marcados arriba.</p>
+                            </div>
                         @endif
                         <div class="acciones">
                             <button class="boton boton-principal" type="submit">Guardar cambios</button>

@@ -169,7 +169,8 @@ class EnrollmentTransitionTest extends TestCase
 
     public function test_it_copies_career_shift_and_section(): void
     {
-        $career = Career::factory()->create();
+        // La carrera se conserva si el grado siguiente (Tercero) la exige y la ofrece (especificación 10).
+        $career = Career::factory()->offeredIn([$this->grades['third']])->create();
         $shift = Shift::factory()->create();
         $section = Section::factory()->create();
         $enrollment = $this->enroll($this->grades['first'], 'Aprobado', ['career_id' => $career->id, 'shift_id' => $shift->id, 'section_id' => $section->id]);
@@ -438,7 +439,8 @@ class EnrollmentTransitionTest extends TestCase
     public function test_confirming_creates_the_enrollment_with_origin_status_and_date(): void
     {
         $admin = $this->administrator();
-        $career = Career::factory()->create();
+        // La propuesta va a Tercero: una carrera solo se matricula en un grado que la exige y la ofrece (especificación 10).
+        $career = Career::factory()->offeredIn([$this->grades['third']])->create();
         $shift = Shift::factory()->create();
         $section = Section::factory()->create();
         $proposal = $this->proposed($this->grades['first'], ['career_id' => $career->id, 'shift_id' => $shift->id, 'section_id' => $section->id]);

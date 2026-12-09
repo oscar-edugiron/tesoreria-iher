@@ -25,6 +25,16 @@ class GradeFactory extends Factory
     }
 
     /**
+     * Grado cuyas matrículas exigen carrera.
+     */
+    public function requiringCareer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'requires_career' => true,
+        ]);
+    }
+
+    /**
      * Indicate that the item is deactivated.
      */
     public function inactive(): static

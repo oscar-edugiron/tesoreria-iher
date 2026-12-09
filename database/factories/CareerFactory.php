@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Career;
+use App\Models\Grade;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,6 +22,26 @@ class CareerFactory extends Factory
             'name' => fake()->unique()->words(3, true),
             'is_active' => true,
         ];
+    }
+
+    /**
+     * Carrera que se ofrece en los grados indicados (que pasan a exigir
+     * carrera) y egresa en `$finalGrade`, si se indica.
+     *
+     * @param  iterable<Grade>  $grades
+     */
+    public function offeredIn(iterable $grades, ?Grade $finalGrade = null): static
+    {
+        return $this->afterCreating(function (Career $career) use ($grades, $finalGrade): void {
+            foreach ($grades as $grade) {
+                $grade->forceFill(['requires_career' => true])->save();
+                $career->grades()->syncWithoutDetaching([$grade->getKey()]);
+            }
+
+            if ($finalGrade !== null) {
+                $career->forceFill(['final_grade_id' => $finalGrade->getKey()])->save();
+            }
+        });
     }
 
     /**

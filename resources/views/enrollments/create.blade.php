@@ -110,9 +110,10 @@
                                 <select id="career_id" name="career_id">
                                     <option value="">Sin carrera</option>
                                     @foreach ($careers as $career)
-                                        <option value="{{ $career->id }}" @selected((string) old('career_id') === (string) $career->id)>{{ $career->name }}</option>
+                                        <option value="{{ $career->id }}" @selected((string) old('career_id') === (string) $career->id)>{{ $career->name }}@if ($career->grades->isNotEmpty()) ({{ $career->grades->pluck('name')->implode(', ') }})@endif</option>
                                     @endforeach
                                 </select>
+                                <p class="ayuda-campo">De Primero a Décimo se deja sin carrera.</p>
                                 @error('career_id')<p class="error">{{ $message }}</p>@enderror
                             </div>
                             <div class="campo">

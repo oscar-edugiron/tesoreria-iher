@@ -35,7 +35,8 @@ class YearClosingController extends Controller
 
         return view('year-closing.results', [
             'year' => $academicYear,
-            'enrollments' => $this->closing->enrollments($academicYear, $gradeId, $sectionId),
+            'enrollments' => $enrollments = $this->closing->enrollments($academicYear, $gradeId, $sectionId),
+            'careerWarnings' => $this->closing->careerWarnings($enrollments->getCollection()),
             'grades' => Grade::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
             'sections' => Section::query()->orderBy('name')->get(['id', 'name']),
             'filters' => ['grade' => $gradeId, 'section' => $sectionId],

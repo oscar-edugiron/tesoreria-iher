@@ -49,10 +49,14 @@ class EnrollmentManagementTest extends TestCase
      */
     private function validData(array $overrides = []): array
     {
+        // La carrera solo es válida en un grado que la exige y la ofrece (especificación 10).
+        $grade = Grade::factory()->requiringCareer()->create();
+        $career = Career::factory()->offeredIn([$grade])->create();
+
         return array_merge([
             'academic_year_id' => AcademicYear::factory()->create()->id,
-            'grade_id' => Grade::factory()->create()->id,
-            'career_id' => Career::factory()->create()->id,
+            'grade_id' => $grade->id,
+            'career_id' => $career->id,
             'shift_id' => Shift::factory()->create()->id,
             'section_id' => Section::factory()->create()->id,
             'enrolled_on' => now()->toDateString(),
