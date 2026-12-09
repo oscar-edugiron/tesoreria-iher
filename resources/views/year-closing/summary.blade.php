@@ -69,6 +69,29 @@
                         <p>Resultado académico de las matrículas del año, en total y por grado.</p>
                     </div>
                 </div>
+                @php
+                    $currentStep = 1;
+                @endphp
+                <nav class="pasos-cierre no-imprimir" aria-label="Pasos del cierre del año {{ $year->year }}">
+                    <ol>
+                        @foreach ($steps as $step)
+                            @php
+                                $stepUrl = match ($step['key']) {
+                                    'results' => auth()->user()->can('academic-results.manage') ? route('year-closing.results', $year) : null,
+                                    'proposals' => auth()->user()->canAny(['enrollment-transition.prepare', 'enrollment-transition.confirm']) ? route('year-closing.proposals', $year) : null,
+                                    'confirm' => auth()->user()->canAny(['enrollment-transition.prepare', 'enrollment-transition.confirm']) ? route('year-closing.proposals', ['academicYear' => $year, 'status' => 'Propuesta']) : null,
+                                    default => auth()->user()->can('academic-results.manage') ? ($year->resultsAreClosed() ? route('year-closing.reopen.form', $year) : route('year-closing.close.form', $year)) : null,
+                                };
+                            @endphp
+                            <li>
+                                <a class="pasos-cierre-enlace {{ $step['status'] === 'done' ? 'paso-hecho' : ($step['status'] === 'muted' ? 'paso-atenuado' : '') }} {{ $currentStep === $step['number'] ? 'paso-marcado' : '' }}" @if ($stepUrl) href="{{ $stepUrl }}" @endif @if ($currentStep === $step['number']) aria-current="step" @endif>
+                                    <span class="paso-numero" aria-hidden="true">{{ $step['status'] === 'done' ? '✓' : $step['number'] }}</span>
+                                    <span><strong>{{ $step['title'] }}</strong><small>{{ $step['key'] === 'close' ? ($year->resultsAreClosed() ? 'Cerrados' : 'Abiertos') : $step['done'].' de '.$step['total'] }}</small></span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ol>
+                </nav>
                 @if ($year->resultsAreClosed())
                     <p class="aviso">Los resultados de este año están cerrados.</p>
                 @endif
@@ -166,10 +189,10 @@
                 <div class="acciones">
                     <a class="boton boton-secundario" href="{{ route('year-closing.results', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
                     @can('enrollment-transition.prepare')
-                        <a class="boton boton-secundario" href="{{ route('year-closing.prepare.form', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Preparar propuestas</a>
+                        <a class="boton boton-secundario" href="{{ route('year-closing.prepare.form', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Generar prematrícula</a>
                     @endcan
                     @canany(['enrollment-transition.prepare', 'enrollment-transition.confirm'])
-                        <a class="boton boton-secundario" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Propuestas</a>
+                        <a class="boton boton-secundario" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Prematrícula</a>
                     @endcanany
                 </div>
             </main>

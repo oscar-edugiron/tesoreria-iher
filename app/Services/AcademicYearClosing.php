@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Enums\AcademicResult;
 use App\Enums\EnrollmentStatus;
+use App\Enums\ProposalStatus;
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +23,8 @@ class AcademicYearClosing
 {
     public const PAGE_SIZE = 100;
 
+    public const HAS_PROPOSAL_SQL = 'EXISTS (SELECT 1 FROM enrollment_proposals ep WHERE ep.source_enrollment_id = enrollments.id)';
+
     public const CLOSED_MESSAGE = 'Los resultados de este año están cerrados.';
 
     public function __construct(private readonly CareerGradeRules $careerRules) {}
@@ -28,26 +32,206 @@ class AcademicYearClosing
     /**
      * Años académicos del más reciente al más antiguo, con cuántas matrículas
      * tienen, cuántas siguen sin resultado y si sus resultados están cerrados.
+     * Incluye también las cifras de los cuatro pasos del cierre (`steps`) y el
+     * año siguiente si existe (`next`).
      *
-     * @return Collection<int, array{year: AcademicYear, total: int, pending: int, recorded: int, closed: bool}>
+     * @return Collection<int, array{year: AcademicYear, total: int, pending: int, recorded: int, closed: bool, next: ?AcademicYear, next_number: int, steps: list<array<string, mixed>>, current_step: ?int}>
      */
     public function years(): Collection
     {
+        $years = AcademicYear::query()->orderByDesc('year')->get();
+        $byNumber = $years->keyBy('year');
+        $stats = $this->stats();
+
+        return $years->map(function (AcademicYear $year) use ($stats, $byNumber): array {
+            $next = $byNumber->get($year->year + 1);
+            $steps = $this->steps($year, $stats[$year->id] ?? [], $next);
+
+            return [
+                'year' => $year,
+                'total' => (int) ($stats[$year->id]['total'] ?? 0),
+                'pending' => (int) ($stats[$year->id]['pending'] ?? 0),
+                'recorded' => (int) ($stats[$year->id]['recorded'] ?? 0),
+                'closed' => $year->resultsAreClosed(),
+                'next' => $next,
+                'next_number' => $year->year + 1,
+                'steps' => $steps,
+                'current_step' => collect($steps)->firstWhere('status', 'current')['number'] ?? null,
+            ];
+        });
+    }
+
+    /**
+     * Los cuatro pasos de un solo año, para la barra de pasos de las pantallas.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stepsFor(AcademicYear $year): array
+    {
+        $next = AcademicYear::query()->where('year', $year->year + 1)->first();
+
+        return $this->steps($year, $this->stats($year->id)[$year->id] ?? [], $next);
+    }
+
+    /**
+     * Pasos: 1 Resultados, 2 Prematrícula, 3 Confirmar matrícula y 4 Cerrar
+     * resultados. Estado de cada uno: `done` (nada pendiente), `current` (el
+     * primero no terminado con sentido), `todo` (no terminado, posterior al
+     * actual) o `muted` (aún no tiene sentido). Son una guía: no bloquean nada.
+     *
+     * @param  array<string, int>  $stats
+     * @return list<array{number: int, key: string, title: string, status: string, done: int, total: int, percent: int, note: string}>
+     */
+    private function steps(AcademicYear $year, array $stats, ?AcademicYear $next): array
+    {
+        $enrolled = (int) ($stats['enrolled'] ?? 0);
+        $recordedEnrolled = (int) ($stats['recorded_enrolled'] ?? 0);
+        $eligible = (int) ($stats['eligible'] ?? 0);
+        $withProposal = (int) ($stats['with_proposal'] ?? 0);
+        $proposals = (int) ($stats['proposals'] ?? 0);
+        $confirmed = (int) ($stats['confirmed'] ?? 0);
+        $closed = $year->resultsAreClosed();
+
+        $steps = [
+            [
+                'number' => 1, 'key' => 'results', 'title' => 'Resultados',
+                'done' => $recordedEnrolled, 'total' => $enrolled,
+                'complete' => $enrolled > 0 && $recordedEnrolled >= $enrolled,
+                'muted' => $enrolled === 0,
+                'note' => $enrolled === 0 ? 'No hay estudiantes matriculados.' : ($recordedEnrolled >= $enrolled ? 'Todos tienen resultado.' : ($enrolled - $recordedEnrolled).' sin resultado.'),
+            ],
+            [
+                'number' => 2, 'key' => 'proposals', 'title' => 'Prematrícula',
+                'done' => $withProposal, 'total' => $eligible,
+                'complete' => $next !== null && $eligible > 0 && $withProposal >= $eligible,
+                'muted' => $eligible === 0,
+                'note' => $eligible === 0 ? 'Aún no hay elegibles: registre resultados primero.' : ($next === null ? 'Falta crear el año '.($year->year + 1).'.' : ($withProposal >= $eligible ? 'Todos los elegibles tienen prematrícula.' : ($eligible - $withProposal).' sin prematrícula.')),
+            ],
+            [
+                'number' => 3, 'key' => 'confirm', 'title' => 'Confirmar matrícula',
+                'done' => $confirmed, 'total' => $proposals,
+                'complete' => $proposals > 0 && $confirmed >= $proposals,
+                'muted' => $proposals === 0,
+                'note' => $proposals === 0 ? 'Aún no hay prematrículas: genérelas primero.' : ($confirmed >= $proposals ? 'Todas las prematrículas están confirmadas.' : ($proposals - $confirmed).' por confirmar.'),
+            ],
+            [
+                'number' => 4, 'key' => 'close', 'title' => 'Cerrar resultados',
+                'done' => $closed ? 1 : 0, 'total' => 1,
+                'complete' => $closed,
+                'muted' => false,
+                'note' => $closed ? 'Resultados cerrados.' : 'Resultados abiertos.',
+            ],
+        ];
+
+        $currentFound = false;
+
+        return array_map(function (array $step) use (&$currentFound): array {
+            if ($step['complete']) {
+                $status = 'done';
+            } elseif ($step['muted']) {
+                $status = 'muted';
+            } elseif (! $currentFound) {
+                $status = 'current';
+                $currentFound = true;
+            } else {
+                $status = 'todo';
+            }
+
+            return [
+                'number' => $step['number'],
+                'key' => $step['key'],
+                'title' => $step['title'],
+                'status' => $status,
+                'done' => $step['done'],
+                'total' => $step['total'],
+                'percent' => $step['total'] > 0 ? (int) floor($step['done'] * 100 / $step['total']) : 0,
+                'note' => $step['note'],
+            ];
+        }, $steps);
+    }
+
+    /**
+     * Cifras agregadas por año (pocas consultas, sin recorrer estudiantes):
+     * matrículas, matriculados con y sin resultado, elegibles a prematrícula y
+     * cuántos ya la tienen, y prematrículas vigentes y confirmadas.
+     *
+     * Elegible: matriculado con resultado que ya tiene prematrícula o que la
+     * recibiría (reprobado, o aprobado que no egresa y su grado tiene siguiente)
+     * y todavía no está matriculado en el año siguiente.
+     *
+     * @return array<int, array<string, int>>
+     */
+    private function stats(?int $yearId = null): array
+    {
         $enrolled = EnrollmentStatus::Enrolled->value;
+        $discarded = ProposalStatus::Discarded->value;
+        $confirmedStatus = ProposalStatus::Confirmed->value;
+        $stats = [];
 
         $counts = DB::table('enrollments')
-            ->selectRaw("academic_year_id, COUNT(*) AS total, COALESCE(SUM(status = '{$enrolled}' AND academic_result IS NULL), 0) AS pending, COALESCE(SUM(academic_result IS NOT NULL), 0) AS recorded")
+            ->when($yearId !== null, fn ($query) => $query->where('academic_year_id', $yearId))
+            ->selectRaw('academic_year_id, COUNT(*) AS total, COALESCE(SUM(status = ? AND academic_result IS NULL), 0) AS pending, COALESCE(SUM(academic_result IS NOT NULL), 0) AS recorded, COALESCE(SUM(status = ?), 0) AS enrolled, COALESCE(SUM(status = ? AND academic_result IS NOT NULL), 0) AS recorded_enrolled', [$enrolled, $enrolled, $enrolled])
             ->groupBy('academic_year_id')
-            ->get()
-            ->keyBy('academic_year_id');
+            ->get();
 
-        return AcademicYear::query()->orderByDesc('year')->get()->map(fn (AcademicYear $year): array => [
-            'year' => $year,
-            'total' => (int) ($counts[$year->id]->total ?? 0),
-            'pending' => (int) ($counts[$year->id]->pending ?? 0),
-            'recorded' => (int) ($counts[$year->id]->recorded ?? 0),
-            'closed' => $year->resultsAreClosed(),
-        ]);
+        foreach ($counts as $row) {
+            $stats[(int) $row->academic_year_id] = [
+                'total' => (int) $row->total, 'pending' => (int) $row->pending, 'recorded' => (int) $row->recorded,
+                'enrolled' => (int) $row->enrolled, 'recorded_enrolled' => (int) $row->recorded_enrolled,
+            ];
+        }
+
+        $hasProposal = self::HAS_PROPOSAL_SQL;
+
+        $eligible = self::eligibleQuery($yearId)
+            ->groupBy('enrollments.academic_year_id')
+            ->selectRaw("enrollments.academic_year_id, COUNT(*) AS eligible, COALESCE(SUM({$hasProposal}), 0) AS with_proposal")
+            ->get();
+
+        foreach ($eligible as $row) {
+            $stats[(int) $row->academic_year_id]['eligible'] = (int) $row->eligible;
+            $stats[(int) $row->academic_year_id]['with_proposal'] = (int) $row->with_proposal;
+        }
+
+        $proposals = DB::table('enrollment_proposals')
+            ->join('enrollments', 'enrollments.id', '=', 'enrollment_proposals.source_enrollment_id')
+            ->when($yearId !== null, fn ($query) => $query->where('enrollments.academic_year_id', $yearId))
+            ->where('enrollment_proposals.status', '<>', $discarded)
+            ->groupBy('enrollments.academic_year_id')
+            ->selectRaw('enrollments.academic_year_id, COUNT(*) AS proposals, COALESCE(SUM(enrollment_proposals.status = ?), 0) AS confirmed', [$confirmedStatus])
+            ->get();
+
+        foreach ($proposals as $row) {
+            $stats[(int) $row->academic_year_id]['proposals'] = (int) $row->proposals;
+            $stats[(int) $row->academic_year_id]['confirmed'] = (int) $row->confirmed;
+        }
+
+        return $stats;
+    }
+
+    /**
+     * Matrículas elegibles a prematrícula (una sola definición, compartida por
+     * el paso 2 de la portada y el resumen por grado). Elegible: matriculado
+     * con resultado que ya tiene prematrícula o que la recibiría (reprobado, o
+     * aprobado que no egresa y su grado tiene siguiente) y todavía no está
+     * matriculado en el año siguiente. Une `grades`, `careers` y
+     * `academic_years as ay`; sin agrupar ni seleccionar columnas.
+     */
+    public static function eligibleQuery(?int $yearId = null): QueryBuilder
+    {
+        $failed = AcademicResult::Failed->value;
+        $graduates = CareerGradeRules::graduatesSql();
+        $hasProposal = self::HAS_PROPOSAL_SQL;
+        $inNextYear = 'EXISTS (SELECT 1 FROM enrollments en JOIN academic_years an ON an.id = en.academic_year_id WHERE en.student_id = enrollments.student_id AND an.year = ay.year + 1)';
+
+        return DB::table('enrollments')
+            ->join('grades', 'grades.id', '=', 'enrollments.grade_id')
+            ->leftJoin('careers', 'careers.id', '=', 'enrollments.career_id')
+            ->join('academic_years as ay', 'ay.id', '=', 'enrollments.academic_year_id')
+            ->when($yearId !== null, fn ($query) => $query->where('enrollments.academic_year_id', $yearId))
+            ->where('enrollments.status', EnrollmentStatus::Enrolled->value)
+            ->whereNotNull('enrollments.academic_result')
+            ->whereRaw("({$hasProposal} OR (NOT {$inNextYear} AND (enrollments.academic_result = ? OR (NOT {$graduates} AND grades.next_grade_id IS NOT NULL))))", [$failed]);
     }
 
     /**

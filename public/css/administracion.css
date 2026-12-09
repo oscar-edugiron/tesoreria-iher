@@ -800,6 +800,7 @@ input::placeholder {
 
 /* --- Tablas -------------------------------------------------------------------- */
 .tabla-contenedor {
+    position: relative;
     overflow-x: auto;
 }
 
@@ -2090,4 +2091,340 @@ td.celda-botones-envolver {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 1.5rem;
+}
+
+/* --- Cierre de año: tarjetas por año, barra de pasos, cifras y acciones en bloque --- */
+.formulario-en-linea {
+    display: inline;
+    margin: 0;
+}
+
+.lista-anios-cierre {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.anio-cierre {
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-panel);
+    background: var(--superficie-solida);
+    box-shadow: var(--sombra-suave);
+}
+
+.anio-cierre-compacto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.8rem 1.25rem;
+    background: var(--superficie);
+    box-shadow: none;
+    color: var(--texto-suave);
+}
+
+.anio-cierre-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.anio-cierre-cabecera h2 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.anio-cierre-cabecera .anio-cierre-datos {
+    margin-left: auto;
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+}
+
+.pasos-tarjeta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.85rem;
+}
+
+.paso-cierre {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--borde);
+    border-radius: 1.1rem;
+    background: var(--fondo);
+}
+
+.paso-cierre-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: bold;
+}
+
+.paso-numero {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background: var(--gris-suave);
+    color: var(--texto);
+    font-size: 0.95rem;
+    font-weight: bold;
+}
+
+.paso-cifra {
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.paso-nota {
+    margin: 0;
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+}
+
+.paso-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: auto;
+}
+
+.barra-progreso {
+    display: block;
+    width: 100%;
+    height: 0.6rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--gris-suave);
+    overflow: hidden;
+    appearance: none;
+}
+
+.barra-progreso::-webkit-progress-bar {
+    background: var(--gris-suave);
+}
+
+.barra-progreso::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--amarillo-oscuro);
+}
+
+.barra-progreso::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--amarillo-oscuro);
+}
+
+.paso-hecho {
+    border-color: #b7e4c7;
+    background: var(--verde-suave);
+}
+
+.paso-hecho .paso-numero {
+    background: var(--verde);
+    color: #fff;
+}
+
+.paso-hecho .barra-progreso::-webkit-progress-value {
+    background: var(--verde);
+}
+
+.paso-hecho .barra-progreso::-moz-progress-bar {
+    background: var(--verde);
+}
+
+.paso-actual {
+    border-color: var(--amarillo-oscuro);
+    background: var(--amarillo-suave);
+    box-shadow: 0 0.35rem 0.9rem rgba(253, 185, 19, 0.25);
+}
+
+.paso-actual .paso-numero {
+    background: var(--amarillo);
+    color: var(--negro);
+}
+
+.paso-atenuado {
+    opacity: 0.7;
+}
+
+/* Barra de pasos compacta de las pantallas del cierre. */
+.pasos-cierre {
+    margin-bottom: 1.25rem;
+}
+
+.pasos-cierre ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pasos-cierre li {
+    flex: 1 1 11rem;
+}
+
+.pasos-cierre-enlace {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    height: 100%;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--borde);
+    border-radius: 999px;
+    background: var(--superficie-solida);
+    color: var(--texto);
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+a.pasos-cierre-enlace:hover {
+    background: var(--amarillo-suave);
+}
+
+.pasos-cierre-enlace small {
+    display: block;
+    color: var(--texto-suave);
+    font-weight: normal;
+}
+
+.pasos-cierre-enlace strong {
+    display: block;
+}
+
+.pasos-cierre-enlace.paso-hecho {
+    border-color: #b7e4c7;
+    background: var(--verde-suave);
+}
+
+.pasos-cierre-enlace.paso-atenuado {
+    opacity: 0.7;
+}
+
+.pasos-cierre-enlace.paso-marcado {
+    border-color: var(--negro);
+    box-shadow: 0 0 0 2px var(--amarillo);
+    opacity: 1;
+}
+
+/* Cifras de resultados y prematrícula: tarjetas blancas con un acento de color. */
+.cifras-cierre {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+.cifra-cierre {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--borde);
+    border-left: 0.35rem solid var(--borde-campo);
+    border-radius: 1rem;
+    background: var(--superficie-solida);
+}
+
+.cifra-cierre strong {
+    font-size: 1.6rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.cifra-cierre span {
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+.cifra-amarilla {
+    border-left-color: var(--amarillo);
+}
+
+.cifra-verde {
+    border-left-color: var(--verde);
+}
+
+.cifra-roja {
+    border-left-color: var(--rojo);
+}
+
+/* Panel de acción en bloque: se distingue de los filtros y las tablas. */
+.panel-bloque {
+    border: 1px dashed var(--amarillo-oscuro);
+    background: var(--amarillo-suave);
+}
+
+.panel-bloque-etiqueta {
+    display: inline-block;
+    margin-bottom: 0.5rem;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: var(--amarillo);
+    color: var(--negro);
+    font-size: 0.8rem;
+    font-weight: bold;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+/* Botones de acción con color según lo que hacen. */
+.boton-confirmar {
+    border-color: var(--verde);
+    background: var(--verde);
+    box-shadow: none;
+    color: #fff;
+}
+
+.boton-confirmar:hover {
+    background: #14532d;
+    color: #fff;
+}
+
+/* Resumen por grado de la prematrícula. */
+.tabla-resumen-grado td.numero,
+.tabla-resumen-grado th.numero {
+    text-align: center;
+}
+
+.celda-acciones-grado {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.tabla-propuestas .celda-acciones .boton {
+    margin: 0.1rem 0.3rem 0.1rem 0;
+}
+
+@media (max-width: 40rem) {
+    .anio-cierre {
+        padding: 1rem;
+    }
+
+    .anio-cierre-cabecera .anio-cierre-datos {
+        margin-left: 0;
+    }
+
+    .pasos-cierre li {
+        flex-basis: 100%;
+    }
+}
+
+@media print {
+    .pasos-cierre,
+    .panel-bloque {
+        display: none;
+    }
 }

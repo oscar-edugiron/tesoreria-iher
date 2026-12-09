@@ -240,7 +240,7 @@ class EnrollmentTransitionTest extends TestCase
         $this->actingAs($admin)->get($this->base().'/preparar')->assertOk()->assertSee((string) $this->target->year);
         $this->actingAs($admin)->get($this->base().'/preparar?target='.$this->target->id)
             ->assertOk()
-            ->assertSee('Propuestas por crear');
+            ->assertSee('Prematrículas por generar');
 
         $this->assertSame(0, EnrollmentProposal::query()->count());
     }
@@ -661,7 +661,7 @@ class EnrollmentTransitionTest extends TestCase
 
         $this->actingAs($admin)->get($this->base().'/propuestas')
             ->assertOk()
-            ->assertSee('No se pudieron confirmar')
+            ->assertSee('No se pudo confirmar')
             ->assertSee($failed->student->last_names);
     }
 
@@ -771,7 +771,7 @@ class EnrollmentTransitionTest extends TestCase
         ]);
 
         // 500.00 + 1,250.50 + 10 x 800.00 = 9,750.50; pagado vigente 300.00.
-        $this->actingAs($admin)->get("/cierre-de-ano/{$scenario['year']->id}/propuestas")
+        $this->actingAs($admin)->get("/cierre-de-ano/{$scenario['year']->id}/propuestas?status=Propuesta")
             ->assertOk()
             ->assertSee('L 9,450.50');
     }
@@ -830,7 +830,9 @@ class EnrollmentTransitionTest extends TestCase
         $this->actingAs($admin)->get($this->base().'/propuestas?decision='.urlencode('No continúa'))
             ->assertSee($name($noContinue))->assertDontSee($name($inFirst));
         $this->actingAs($admin)->get($this->base().'/propuestas?status=Inventado&grade_id=abc')->assertOk()
-            ->assertSee($name($inFirst))->assertSee($name($discarded));
+            ->assertSee('Revisar')->assertDontSee($name($inFirst));
+        $this->actingAs($admin)->get($this->base().'/propuestas?status=Inventado&decision=Otra&grade_id='.$this->grades['first']->id)->assertOk()
+            ->assertSee($name($inFirst))->assertDontSee($name($discarded))->assertDontSee($name($noContinue));
     }
 
     public function test_the_list_shows_origin_and_proposal_data(): void
@@ -838,20 +840,20 @@ class EnrollmentTransitionTest extends TestCase
         $admin = $this->administrator();
         $proposal = $this->proposed($this->grades['first'], ['notes' => 'Nota visible']);
 
-        $this->actingAs($admin)->get($this->base().'/propuestas')
+        $this->actingAs($admin)->get($this->base().'/propuestas?grade_id='.$this->grades['first']->id)
             ->assertOk()
             ->assertSee($proposal->student->last_names)
             ->assertSee('Primero')
             ->assertSee('Aprobado')
             ->assertSee('Tercero')
             ->assertSee('Matricular')
-            ->assertSee('Propuesta')
+            ->assertSee('Prematriculado')
             ->assertSee('Nota visible');
     }
 
     public function test_the_list_shows_an_empty_message(): void
     {
-        $this->actingAs($this->administrator())->get($this->base().'/propuestas')->assertOk()->assertSee('No hay propuestas');
+        $this->actingAs($this->administrator())->get($this->base().'/propuestas')->assertOk()->assertSee('No hay matrículas ni prematrículas');
     }
 
     public function test_the_list_page_works_with_only_the_confirm_permission_and_hides_editing(): void
@@ -860,8 +862,8 @@ class EnrollmentTransitionTest extends TestCase
         $confirmer = $this->userWith(['enrollment-transition.confirm']);
         $preparer = $this->userWith(['enrollment-transition.prepare']);
 
-        $this->actingAs($confirmer)->get($this->base().'/propuestas')->assertOk()->assertSee('Confirmar')->assertDontSee('/editar', false);
-        $this->actingAs($preparer)->get($this->base().'/propuestas')->assertOk()->assertSee('/editar', false)->assertDontSee('Confirmar seleccionadas');
+        $this->actingAs($confirmer)->get($this->base().'/propuestas?grade_id='.$this->grades['first']->id)->assertOk()->assertSee('Confirmar matrícula de los marcados')->assertDontSee('/editar', false);
+        $this->actingAs($preparer)->get($this->base().'/propuestas?grade_id='.$this->grades['first']->id)->assertOk()->assertSee('/editar', false)->assertDontSee('Confirmar matrícula de los marcados');
         $this->assertNotNull($proposal);
     }
 
@@ -1343,26 +1345,26 @@ class EnrollmentTransitionTest extends TestCase
 
     // --- Paginación del listado ----------------------------------------------------------
 
-    public function test_the_proposal_list_paginates_by_one_hundred_keeping_filters(): void
+    public function test_the_proposal_list_paginates_by_three_hundred_keeping_filters(): void
     {
         $admin = $this->administrator();
 
-        for ($i = 0; $i < 105; $i++) {
+        for ($i = 0; $i < 305; $i++) {
             $this->enroll($this->grades['first'], 'Aprobado', ['student_id' => Student::factory()->create(['last_names' => sprintf('Apellido %03d', $i)])->id]);
         }
 
         $this->prepareAs($admin);
-        $this->assertSame(105, EnrollmentProposal::query()->count());
+        $this->assertSame(305, EnrollmentProposal::query()->count());
         $url = $this->base().'/propuestas?grade_id='.$this->grades['first']->id.'&status=Propuesta';
 
         $first = $this->actingAs($admin)->get($url)->assertOk();
-        $this->assertSame(100, substr_count($first->getContent(), 'name="proposals[]"'));
-        $first->assertSee('Apellido 000')->assertDontSee('Apellido 104')->assertSee('Página 1 de 2')
+        $this->assertSame(300, substr_count($first->getContent(), 'name="proposals[]"'));
+        $first->assertSee('Apellido 000')->assertDontSee('Apellido 304')->assertSee('Página 1 de 2')
             ->assertSee('status=Propuesta&amp;page=2', false);
 
         $second = $this->actingAs($admin)->get($url.'&page=2')->assertOk();
         $this->assertSame(5, substr_count($second->getContent(), 'name="proposals[]"'));
-        $second->assertSee('Apellido 104')->assertDontSee('Apellido 000');
+        $second->assertSee('Apellido 304')->assertDontSee('Apellido 000');
     }
 
     public function test_the_paid_subquery_of_the_previous_balance_is_limited_to_the_students_of_the_page(): void
@@ -1370,7 +1372,7 @@ class EnrollmentTransitionTest extends TestCase
         $admin = $this->administrator();
         $this->proposed($this->grades['first']);
         DB::enableQueryLog();
-        $this->actingAs($admin)->get($this->base().'/propuestas')->assertOk();
+        $this->actingAs($admin)->get($this->base().'/propuestas?grade_id='.$this->grades['first']->id)->assertOk();
         $sql = collect(DB::getQueryLog())->pluck('query')->first(fn (string $query): bool => str_contains($query, 'from `payments`'));
 
         $this->assertNotNull($sql);

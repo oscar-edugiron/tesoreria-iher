@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Preparar propuestas {{ $year->year }} | Tesorería IHER</title>
+    <title>Generar prematrícula {{ $year->year }} | Tesorería IHER</title>
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
@@ -65,7 +65,7 @@
                 <div class="encabezado-pagina">
                     <span class="encabezado-icono"><span class="icono icono-cierre-anio" aria-hidden="true"></span></span>
                     <div>
-                        <h1>Preparar propuestas del año {{ $year->year }}</h1>
+                        <h1>Generar prematrícula del año {{ $year->year }}</h1>
                         <p>Se propone la matrícula del año siguiente según el resultado de cada estudiante. No se crean matrículas ni cargos: eso ocurre al confirmar.</p>
                     </div>
                 </div>
@@ -101,18 +101,18 @@
                             <table class="tabla-reporte">
                                 <thead><tr><th>Situación de la matrícula de origen</th><th>Cantidad</th></tr></thead>
                                 <tbody>
-                                    <tr><td>Propuestas por crear</td><td>{{ $preview['created'] }}</td></tr>
-                                    <tr><td>Ya tienen propuesta</td><td>{{ $preview['existing'] }}</td></tr>
-                                    <tr><td>Egresados (sin propuesta)</td><td>{{ $preview['graduated'] }}</td></tr>
-                                    <tr><td>Retirados (sin propuesta)</td><td>{{ $preview['withdrawn'] }}</td></tr>
-                                    <tr><td>Pendientes de resultado (sin propuesta)</td><td>{{ $preview['pending'] }}</td></tr>
-                                    <tr><td>Grado sin regla (sin propuesta)</td><td>{{ $preview['without_rule'] }}</td></tr>
+                                    <tr><td>Prematrículas por generar</td><td>{{ $preview['created'] }}</td></tr>
+                                    <tr><td>Ya tienen prematrícula</td><td>{{ $preview['existing'] }}</td></tr>
+                                    <tr><td>Egresados (sin prematrícula)</td><td>{{ $preview['graduated'] }}</td></tr>
+                                    <tr><td>Retirados (sin prematrícula)</td><td>{{ $preview['withdrawn'] }}</td></tr>
+                                    <tr><td>Pendientes de resultado (sin prematrícula)</td><td>{{ $preview['pending'] }}</td></tr>
+                                    <tr><td>Grado sin regla (sin prematrícula)</td><td>{{ $preview['without_rule'] }}</td></tr>
                                     <tr><td>Ya matriculados en {{ $target->year }}</td><td>{{ $preview['already_enrolled'] }}</td></tr>
                                 </tbody>
                             </table>
                         </div>
                         @if ($preview['pending'] > 0)
-                            <p class="aviso">Hay matrículas sin resultado: no reciben propuesta hasta que se registre su resultado. Puede volver a preparar después; solo se crean las que faltan.</p>
+                            <p class="aviso">Hay matrículas sin resultado: no reciben prematrícula hasta que se registre su resultado. Puede volver a preparar después; solo se crean las que faltan.</p>
                         @endif
                         @if ($preview['without_rule'] > 0)
                             <p class="aviso">Hay aprobados en grados sin regla: configure el grado siguiente o el último grado en Organización académica y vuelva a preparar.</p>
@@ -121,8 +121,8 @@
                             @csrf
                             <input type="hidden" name="target_academic_year_id" value="{{ $target->id }}">
                             <div class="acciones">
-                                <button class="boton boton-principal" type="submit">Crear propuestas</button>
-                                <a class="boton boton-secundario" href="{{ route('year-closing.proposals', $year) }}">Ver propuestas</a>
+                                <button class="boton boton-principal" type="submit">Generar prematrícula</button>
+                                <a class="boton boton-secundario" href="{{ route('year-closing.proposals', $year) }}">Ver prematrícula</a>
                             </div>
                         </form>
                     </section>

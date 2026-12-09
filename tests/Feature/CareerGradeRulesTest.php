@@ -283,7 +283,7 @@ class CareerGradeRulesTest extends TestCase
         $this->assertSame($this->eleventh->id, $proposal->grade_id);
         $this->assertNull($proposal->career_id);
 
-        $this->actingAs($admin)->get($this->base().'/propuestas')->assertOk()->assertSee('Falta elegir la carrera');
+        $this->actingAs($admin)->get($this->base().'/propuestas?grade_id='.$this->tenth->id)->assertOk()->assertSee('Falta elegir la carrera');
     }
 
     public function test_confirming_a_proposal_without_a_valid_career_fails_until_a_career_is_chosen(): void
@@ -303,7 +303,7 @@ class CareerGradeRulesTest extends TestCase
             'career_id' => $this->bch->id,
         ])->assertSessionHasNoErrors();
 
-        $this->actingAs($admin)->get($this->base().'/propuestas')->assertOk()->assertDontSee('Falta elegir la carrera');
+        $this->actingAs($admin)->get($this->base().'/propuestas?grade_id='.$this->tenth->id)->assertOk()->assertDontSee('Falta elegir la carrera');
 
         $this->actingAs($admin)->post($this->base().'/propuestas/confirmar', ['proposals' => [$proposal->id], 'enrolled_on' => now()->toDateString()])
             ->assertSessionHas('transition_result', fn (array $result): bool => $result['created'] === 1 && $result['failed'] === []);
@@ -363,7 +363,7 @@ class CareerGradeRulesTest extends TestCase
         $this->assertSame($this->twelfth->id, $proposal->grade_id);
         $this->assertNull($proposal->career_id);
 
-        $this->actingAs($admin)->get($this->base().'/propuestas')->assertSee('Falta elegir la carrera');
+        $this->actingAs($admin)->get($this->base().'/propuestas?grade_id='.$this->eleventh->id)->assertSee('Falta elegir la carrera');
     }
 
     public function test_the_summary_breaks_down_graduates_by_career_and_grade(): void

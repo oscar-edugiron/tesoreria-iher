@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Propuesta de matrícula | Tesorería IHER</title>
+    <title>Prematrícula | Tesorería IHER</title>
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
 </head>
 <body>
@@ -61,15 +61,15 @@
                 </details>
             </header>
             <main class="contenido">
-                <a class="enlace-volver" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a las propuestas</a>
+                <a class="enlace-volver" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a la prematrícula</a>
                 <div class="encabezado-pagina">
                     <span class="encabezado-icono"><span class="icono icono-cierre-anio" aria-hidden="true"></span></span>
                     <div>
-                        <h1>{{ $proposal === null ? 'Crear propuesta' : 'Editar propuesta' }}</h1>
+                        <h1>{{ $proposal === null ? 'Crear prematrícula' : 'Editar prematrícula' }}</h1>
                         <p><strong>{{ $enrollment->student->last_names }}, {{ $enrollment->student->first_names }}</strong> · Matrícula {{ $year->year }}: {{ $enrollment->grade->name }}@if ($enrollment->academic_result) ({{ $enrollment->academic_result->value }})@elseif ($enrollment->isWithdrawn()) (Retirado)@endif</p>
                     </div>
                 </div>
-                <section class="panel panel-formulario" aria-label="Datos de la propuesta">
+                <section class="panel panel-formulario" aria-label="Datos de la prematrícula">
                     @if ($errors->any())
                         <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
                     @endif
@@ -147,7 +147,7 @@
                             @error('notes')<p class="error">{{ $message }}</p>@enderror
                         </div>
                         <div class="acciones">
-                            <button class="boton boton-principal" type="submit">{{ $proposal === null ? 'Crear propuesta' : 'Guardar cambios' }}</button>
+                            <button class="boton boton-principal" type="submit">{{ $proposal === null ? 'Crear prematrícula' : 'Guardar cambios' }}</button>
                             <a class="boton boton-secundario" href="{{ route('year-closing.proposals', $year) }}">Cancelar</a>
                         </div>
                     </form>

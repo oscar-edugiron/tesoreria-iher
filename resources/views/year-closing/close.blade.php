@@ -66,7 +66,7 @@
                     <span class="encabezado-icono"><span class="icono icono-cierre-anio" aria-hidden="true"></span></span>
                     <div>
                         <h1>Cerrar resultados del año {{ $year->year }}</h1>
-                        <p>Cerrar impide registrar o cambiar resultados de este año. No afecta propuestas, cobros ni anulaciones.</p>
+                        <p>Cerrar impide registrar o cambiar resultados de este año. No afecta la prematrícula, cobros ni anulaciones.</p>
                     </div>
                 </div>
                 @if ($errors->any())

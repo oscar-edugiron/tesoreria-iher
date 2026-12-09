@@ -36,7 +36,7 @@ class EnrollmentTransition
 {
     public const ALREADY_ENROLLED_NOTE = 'ya estaba matriculado';
 
-    public const PAGE_SIZE = 100;
+    public const PAGE_SIZE = 300;
 
     private const CONFIRM_ATTEMPTS = 3;
 
@@ -266,11 +266,19 @@ class EnrollmentTransition
      * con la propuesta bloqueada. Una que ya no está en «Propuesta» se omite.
      * Nunca crea cargos.
      *
+     * Las carreras elegidas en la fila (`$careers`) se aplican dentro de la
+     * transacción de cada propuesta, después de la comprobación de propuesta
+     * desactualizada, y solo se guardan si la confirmación prospera. Solo se
+     * aplican a una propuesta que matricula en un grado que exige carrera y
+     * que no tiene carrera, o la tiene pero ese grado ya no la ofrece; en
+     * cualquier otro caso se ignoran.
+     *
      * @param  list<int|string>  $proposalIds
      * @param  string  $enrolledOn  Fecha de matrícula (Y-m-d) de las matrículas nuevas.
+     * @param  array<int|string, int|string|null>  $careers  Id de carrera por id de propuesta.
      * @return array{created: int, linked: int, skipped: int, no_continue: int, failed: list<array{proposal: int, student: string, reason: string}>, warnings: list<string>}
      */
-    public function confirm(array $proposalIds, string $enrolledOn, User $user): array
+    public function confirm(array $proposalIds, string $enrolledOn, User $user, array $careers = []): array
     {
         $result = ['created' => 0, 'linked' => 0, 'skipped' => 0, 'no_continue' => 0, 'failed' => [], 'warnings' => []];
         $createdTargetIds = [];
@@ -278,7 +286,7 @@ class EnrollmentTransition
         sort($ids);
 
         foreach ($ids as $id) {
-            $outcome = $this->confirmWithRetry($id, $enrolledOn, $user);
+            $outcome = $this->confirmWithRetry($id, $enrolledOn, $user, filled($careers[$id] ?? null) ? (int) $careers[$id] : null);
 
             if ($outcome['outcome'] === 'failed') {
                 $result['failed'][] = ['proposal' => $id, 'student' => $outcome['student'], 'reason' => $outcome['reason']];
@@ -294,6 +302,69 @@ class EnrollmentTransition
         $result['warnings'] = $this->dateWarnings(array_keys($createdTargetIds), $enrolledOn);
 
         return $result;
+    }
+
+    /**
+     * Confirma todas las propuestas en estado «Propuesta» del año de origen, y
+     * del grado de origen si se indica.
+     *
+     * @return array{created: int, linked: int, skipped: int, no_continue: int, failed: list<array{proposal: int, student: string, reason: string}>, warnings: list<string>}
+     */
+    public function confirmAll(AcademicYear $source, ?int $gradeId, string $enrolledOn, User $user): array
+    {
+        // Miles de propuestas, cada una en su transacción, pueden pasar del límite por omisión.
+        set_time_limit(300);
+
+        $ids = EnrollmentProposal::query()
+            ->join('enrollments', 'enrollments.id', '=', 'enrollment_proposals.source_enrollment_id')
+            ->where('enrollments.academic_year_id', $source->getKey())
+            ->where('enrollment_proposals.status', ProposalStatus::Proposed->value)
+            ->when($gradeId !== null, fn ($query) => $query->where('enrollments.grade_id', $gradeId))
+            ->orderBy('enrollment_proposals.id')
+            ->pluck('enrollment_proposals.id')
+            ->all();
+
+        return $this->confirm($ids, $enrolledOn, $user);
+    }
+
+    /**
+     * Resumen por grado de origen del año: prematrículas pendientes,
+     * matriculadas, que no continúan y matrículas elegibles sin prematrícula (misma condición que el paso 2 de la portada).
+     * Solo salen los grados con algo que mostrar.
+     *
+     * @return list<array{grade: Grade, pending: int, enrolled: int, not_continuing: int, without_proposal: int}>
+     */
+    public function gradeSummary(AcademicYear $source): array
+    {
+        $proposed = ProposalStatus::Proposed->value;
+        $confirmed = ProposalStatus::Confirmed->value;
+        $discarded = ProposalStatus::Discarded->value;
+        $enroll = ProposalDecision::Enroll->value;
+        $counts = DB::table('enrollment_proposals')
+            ->join('enrollments', 'enrollments.id', '=', 'enrollment_proposals.source_enrollment_id')
+            ->where('enrollments.academic_year_id', $source->getKey())
+            ->groupBy('enrollments.grade_id')
+            ->selectRaw('enrollments.grade_id, COALESCE(SUM(enrollment_proposals.status = ?), 0) AS pending, COALESCE(SUM(enrollment_proposals.status = ? AND enrollment_proposals.decision = ?), 0) AS enrolled, COALESCE(SUM(enrollment_proposals.status = ? OR (enrollment_proposals.status = ? AND enrollment_proposals.decision <> ?)), 0) AS not_continuing', [$proposed, $confirmed, $enroll, $discarded, $confirmed, $enroll])
+            ->get()
+            ->keyBy('grade_id');
+        $without = AcademicYearClosing::eligibleQuery($source->getKey())
+            ->whereRaw('NOT '.AcademicYearClosing::HAS_PROPOSAL_SQL)
+            ->groupBy('enrollments.grade_id')
+            ->selectRaw('enrollments.grade_id, COUNT(*) AS total')
+            ->pluck('total', 'grade_id');
+        $rows = [];
+
+        foreach (Grade::query()->whereIn('id', $counts->keys()->merge($without->keys())->unique())->orderBy('sort_order')->orderBy('name')->get() as $grade) {
+            $rows[] = [
+                'grade' => $grade,
+                'pending' => (int) ($counts[$grade->id]->pending ?? 0),
+                'enrolled' => (int) ($counts[$grade->id]->enrolled ?? 0),
+                'not_continuing' => (int) ($counts[$grade->id]->not_continuing ?? 0),
+                'without_proposal' => (int) ($without[$grade->id] ?? 0),
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -323,11 +394,11 @@ class EnrollmentTransition
      *
      * @return array{outcome: string, student?: string, reason?: string, target_academic_year_id?: int}
      */
-    private function confirmWithRetry(int $id, string $enrolledOn, User $user): array
+    private function confirmWithRetry(int $id, string $enrolledOn, User $user, ?int $careerId = null): array
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(fn (): array => $this->confirmOne($id, $enrolledOn, $user));
+                return DB::transaction(fn (): array => $this->confirmOne($id, $enrolledOn, $user, $careerId));
             } catch (Throwable $e) {
                 if (! $e instanceof DeadlockException && ! (new ConcurrencyErrorDetector)->causedByConcurrencyError($e)) {
                     throw $e;
@@ -349,7 +420,7 @@ class EnrollmentTransition
     /**
      * @return array{outcome: string, student?: string, reason?: string, target_academic_year_id?: int}
      */
-    private function confirmOne(int $id, string $enrolledOn, User $user): array
+    private function confirmOne(int $id, string $enrolledOn, User $user, ?int $careerId = null): array
     {
         $proposal = EnrollmentProposal::query()->lockForUpdate()->find($id);
 
@@ -368,6 +439,14 @@ class EnrollmentTransition
 
         if ($staleReason !== null) {
             return ['outcome' => 'failed', 'student' => $student, 'reason' => $staleReason];
+        }
+
+        if ($careerId !== null) {
+            $careerReason = $this->applyChosenCareer($proposal, $careerId, $user);
+
+            if ($careerReason !== null) {
+                return ['outcome' => 'failed', 'student' => $student, 'reason' => $careerReason];
+            }
         }
 
         $existing = $this->enrollmentInTarget($proposal);
@@ -436,6 +515,37 @@ class EnrollmentTransition
         };
 
         return $expectedGradeId === $proposal->grade_id ? null : 'El resultado de la matrícula de origen cambió; revise la propuesta.';
+    }
+
+    /**
+     * Asigna en memoria la carrera elegida en la fila; se guarda solo cuando
+     * la confirmación guarda la propuesta, de modo que un fallo no la deja
+     * guardada. Solo actúa si el grado exige carrera y la propuesta no tiene
+     * una que ese grado ofrezca; en otro caso ignora lo enviado.
+     */
+    private function applyChosenCareer(EnrollmentProposal $proposal, int $careerId, User $user): ?string
+    {
+        $grade = $proposal->grade_id === null ? null : Grade::query()->with('careers')->find($proposal->grade_id);
+
+        if ($grade === null || ! $grade->requires_career || ($proposal->career_id !== null && $grade->careers->contains('id', $proposal->career_id))) {
+            return null;
+        }
+
+        $career = Career::query()->where('is_active', true)->find($careerId);
+
+        if ($career === null) {
+            return 'La carrera elegida no es válida.';
+        }
+
+        $violation = $this->careerRules->violation($grade, $career);
+
+        if ($violation !== null) {
+            return $violation;
+        }
+
+        $proposal->forceFill(['career_id' => $career->getKey(), 'manually_set' => true, 'updated_by' => $user->getKey()]);
+
+        return null;
     }
 
     private function enrollmentInTarget(EnrollmentProposal $proposal): ?Enrollment

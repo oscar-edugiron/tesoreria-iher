@@ -132,6 +132,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/cierre-de-ano/{academicYear}/cerrar', [YearClosingController::class, 'close'])->middleware('can:academic-results.manage')->name('year-closing.close');
     Route::get('/cierre-de-ano/{academicYear}/reabrir', [YearClosingController::class, 'reopenForm'])->middleware('can:academic-results.manage')->name('year-closing.reopen.form');
     Route::post('/cierre-de-ano/{academicYear}/reabrir', [YearClosingController::class, 'reopen'])->middleware('can:academic-results.manage')->name('year-closing.reopen');
+    Route::post('/cierre-de-ano/{academicYear}/crear-siguiente', [YearClosingController::class, 'createNextYear'])->middleware('can:catalogs.manage')->name('year-closing.next-year.store');
     Route::get('/cierre-de-ano/{academicYear}/preparar', [EnrollmentTransitionController::class, 'prepareForm'])->middleware('can:enrollment-transition.prepare')->name('year-closing.prepare.form');
     Route::post('/cierre-de-ano/{academicYear}/preparar', [EnrollmentTransitionController::class, 'prepare'])->middleware('can:enrollment-transition.prepare')->name('year-closing.prepare');
     // El listado admite prepare o confirm: el permiso se comprueba en el controlador.
@@ -139,6 +140,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::get('/cierre-de-ano/{academicYear}/propuestas/crear', [EnrollmentTransitionController::class, 'createForm'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.create');
     Route::post('/cierre-de-ano/{academicYear}/propuestas', [EnrollmentTransitionController::class, 'store'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.store');
     Route::post('/cierre-de-ano/{academicYear}/propuestas/confirmar', [EnrollmentTransitionController::class, 'confirmBatch'])->middleware('can:enrollment-transition.confirm')->name('year-closing.proposals.confirm');
+    Route::post('/cierre-de-ano/{academicYear}/propuestas/confirmar-todo', [EnrollmentTransitionController::class, 'confirmAll'])->middleware('can:enrollment-transition.confirm')->name('year-closing.proposals.confirm-all');
     Route::get('/cierre-de-ano/{academicYear}/propuestas/{proposal}/editar', [EnrollmentTransitionController::class, 'edit'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.edit');
     Route::put('/cierre-de-ano/{academicYear}/propuestas/{proposal}', [EnrollmentTransitionController::class, 'update'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.update');
     Route::patch('/cierre-de-ano/{academicYear}/propuestas/{proposal}/descartar', [EnrollmentTransitionController::class, 'discard'])->middleware('can:enrollment-transition.prepare')->name('year-closing.proposals.discard');

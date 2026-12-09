@@ -69,6 +69,29 @@
                         <p>Registre si cada estudiante matriculado aprobó o reprobó. Los resultados no modifican cobros ni recibos.</p>
                     </div>
                 </div>
+                @php
+                    $currentStep = 1;
+                @endphp
+                <nav class="pasos-cierre no-imprimir" aria-label="Pasos del cierre del año {{ $year->year }}">
+                    <ol>
+                        @foreach ($steps as $step)
+                            @php
+                                $stepUrl = match ($step['key']) {
+                                    'results' => auth()->user()->can('academic-results.manage') ? route('year-closing.results', $year) : null,
+                                    'proposals' => auth()->user()->canAny(['enrollment-transition.prepare', 'enrollment-transition.confirm']) ? route('year-closing.proposals', $year) : null,
+                                    'confirm' => auth()->user()->canAny(['enrollment-transition.prepare', 'enrollment-transition.confirm']) ? route('year-closing.proposals', ['academicYear' => $year, 'status' => 'Propuesta']) : null,
+                                    default => auth()->user()->can('academic-results.manage') ? ($year->resultsAreClosed() ? route('year-closing.reopen.form', $year) : route('year-closing.close.form', $year)) : null,
+                                };
+                            @endphp
+                            <li>
+                                <a class="pasos-cierre-enlace {{ $step['status'] === 'done' ? 'paso-hecho' : ($step['status'] === 'muted' ? 'paso-atenuado' : '') }} {{ $currentStep === $step['number'] ? 'paso-marcado' : '' }}" @if ($stepUrl) href="{{ $stepUrl }}" @endif @if ($currentStep === $step['number']) aria-current="step" @endif>
+                                    <span class="paso-numero" aria-hidden="true">{{ $step['status'] === 'done' ? '✓' : $step['number'] }}</span>
+                                    <span><strong>{{ $step['title'] }}</strong><small>{{ $step['key'] === 'close' ? ($year->resultsAreClosed() ? 'Cerrados' : 'Abiertos') : $step['done'].' de '.$step['total'] }}</small></span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ol>
+                </nav>
                 @if (session('status'))
                     <p class="exito" role="status">{{ session('status') }}</p>
                 @endif
@@ -82,6 +105,12 @@
                 @if ($closed)
                     <p class="aviso">Los resultados de este año están cerrados.</p>
                 @endif
+                <div class="cifras-cierre" aria-label="Cifras del año {{ $year->year }}">
+                    <div class="cifra-cierre cifra-amarilla"><strong>{{ $totals['pending'] }}</strong><span>Pendientes</span></div>
+                    <div class="cifra-cierre cifra-verde"><strong>{{ $totals['advancing'] + $totals['graduated'] + $totals['approved_without_rule'] }}</strong><span>Aprobados</span></div>
+                    <div class="cifra-cierre cifra-roja"><strong>{{ $totals['failed'] }}</strong><span>Reprobados</span></div>
+                    <div class="cifra-cierre"><strong>{{ $totals['withdrawn'] }}</strong><span>Retirados</span></div>
+                </div>
                 <section class="panel" aria-label="Filtros">
                     <form class="filtros-reporte" method="GET" action="{{ route('year-closing.results', $year) }}">
                         <div class="filtro">
@@ -107,7 +136,8 @@
                     </form>
                 </section>
                 @unless ($closed)
-                    <section class="panel" aria-label="Aprobar pendientes en bloque">
+                    <section class="panel panel-bloque" aria-label="Aprobar pendientes en bloque">
+                        <span class="panel-bloque-etiqueta">Acción en bloque</span>
                         @if ($pendingInFilter === 0)
                             <p>No hay estudiantes pendientes en este filtro.</p>
                         @else
@@ -126,7 +156,7 @@
                                     <label for="confirm_approve_pending">Confirmo que deseo marcar como aprobados a los pendientes.</label>
                                 </div>
                                 <div class="acciones">
-                                    <button class="boton boton-principal" type="submit">Marcar pendientes como aprobados</button>
+                                    <button class="boton boton-confirmar" type="submit"><span class="icono icono-ok" aria-hidden="true"></span>Marcar pendientes como aprobados</button>
                                 </div>
                             </form>
                         @endif
@@ -193,7 +223,7 @@
                             </div>
                             @unless ($closed)
                                 <div class="acciones">
-                                    <button class="boton boton-principal" type="submit">Guardar resultados</button>
+                                    <button class="boton boton-principal" type="submit"><span class="icono icono-ok" aria-hidden="true"></span>Guardar resultados</button>
                                 </div>
                             @endunless
                         </form>

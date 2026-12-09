@@ -10,6 +10,7 @@ use App\Models\Grade;
 use App\Models\Section;
 use App\Services\AcademicYearClosing;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -35,6 +36,8 @@ class YearClosingController extends Controller
 
         return view('year-closing.results', [
             'year' => $academicYear,
+            'steps' => $this->closing->stepsFor($academicYear),
+            'totals' => $this->closing->summary($academicYear)['totals'],
             'enrollments' => $enrollments = $this->closing->enrollments($academicYear, $gradeId, $sectionId),
             'careerWarnings' => $this->closing->careerWarnings($enrollments->getCollection()),
             'grades' => Grade::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
@@ -78,7 +81,7 @@ class YearClosingController extends Controller
 
     public function summary(AcademicYear $academicYear): View
     {
-        return view('year-closing.summary', ['year' => $academicYear] + $this->closing->summary($academicYear));
+        return view('year-closing.summary', ['year' => $academicYear, 'steps' => $this->closing->stepsFor($academicYear)] + $this->closing->summary($academicYear));
     }
 
     public function closeForm(AcademicYear $academicYear): View|RedirectResponse
@@ -114,6 +117,29 @@ class YearClosingController extends Controller
         $this->closing->reopen($academicYear, $request->validated('reason'), $request->user());
 
         return redirect()->route('year-closing.index')->with('status', "Resultados del año {$academicYear->year} reabiertos.");
+    }
+
+    public function createNextYear(AcademicYear $academicYear): RedirectResponse
+    {
+        $next = $academicYear->year + 1;
+
+        if ($next > 2100) {
+            return redirect()->route('year-closing.index')->withErrors(['year' => 'El año no puede ser posterior a 2100.']);
+        }
+
+        $existing = AcademicYear::query()->where('year', $next)->exists();
+
+        if (! $existing) {
+            try {
+                AcademicYear::create(['year' => $next, 'is_active' => true]);
+            } catch (UniqueConstraintViolationException) {
+                $existing = true;
+            }
+        }
+
+        return redirect()
+            ->route('year-closing.index')
+            ->with('status', $existing ? "El año {$next} ya existe." : "Año {$next} creado. Aún no tiene tarifas: configúrelas antes de generar cargos.");
     }
 
     private function idFrom(Request $request, string $key): ?int

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ProposalDecision;
 use App\Enums\ProposalStatus;
+use App\Http\Requests\ConfirmAllEnrollmentProposalsRequest;
 use App\Http\Requests\ConfirmEnrollmentProposalsRequest;
 use App\Http\Requests\PrepareEnrollmentProposalsRequest;
 use App\Http\Requests\StoreEnrollmentProposalRequest;
@@ -15,12 +16,14 @@ use App\Models\EnrollmentProposal;
 use App\Models\Grade;
 use App\Models\Section;
 use App\Models\Shift;
+use App\Services\AcademicYearClosing;
 use App\Services\EnrollmentTransition;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Propuestas de matrícula del año siguiente: preparar, revisar, corregir y
@@ -33,7 +36,7 @@ class EnrollmentTransitionController extends Controller
 {
     private const LIST_PERMISSIONS = ['enrollment-transition.prepare', 'enrollment-transition.confirm'];
 
-    public function __construct(private readonly EnrollmentTransition $transition) {}
+    public function __construct(private readonly EnrollmentTransition $transition, private readonly AcademicYearClosing $closing) {}
 
     public function prepareForm(Request $request, AcademicYear $academicYear): View
     {
@@ -56,7 +59,7 @@ class EnrollmentTransitionController extends Controller
 
         return redirect()
             ->route('year-closing.proposals', $academicYear)
-            ->with('status', $counts['created'] === 1 ? 'Se creó 1 propuesta.' : "Se crearon {$counts['created']} propuestas.")
+            ->with('status', $counts['created'] === 1 ? 'Se generó 1 prematrícula.' : "Se generaron {$counts['created']} prematrículas.")
             ->with('prepare_result', $counts + ['target' => $target->year]);
     }
 
@@ -68,24 +71,28 @@ class EnrollmentTransitionController extends Controller
         $withoutProposal = $request->query('vista') === 'sin-propuesta';
         $status = ProposalStatus::tryFrom((string) $request->query('status'));
         $decision = ProposalDecision::tryFrom((string) $request->query('decision'));
-        $proposals = $withoutProposal
+        $showSummary = ! $withoutProposal && $gradeId === null && $status === null && $decision === null;
+        $proposals = $withoutProposal || $showSummary
             ? null
             : $this->transition->proposals($academicYear, ['grade' => $gradeId, 'status' => $status?->value, 'decision' => $decision?->value]);
 
         return view('year-closing.proposals', [
             'year' => $academicYear,
+            'steps' => $this->closing->stepsFor($academicYear),
             'proposals' => $proposals,
             'balances' => $proposals === null ? [] : $this->transition->previousBalances($proposals->getCollection()),
             'careerWarnings' => $proposals === null ? [] : $this->transition->careerWarnings($proposals->getCollection()),
             'unproposed' => $withoutProposal ? $this->transition->enrollmentsWithoutProposal($academicYear, $gradeId) : collect(),
             'withoutProposal' => $withoutProposal,
+            'showSummary' => $showSummary,
+            'gradeSummary' => $this->transition->gradeSummary($academicYear),
             'grades' => Grade::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
             'filters' => ['grade' => $gradeId, 'status' => $status?->value, 'decision' => $decision?->value],
             'statuses' => ProposalStatus::cases(),
             'decisions' => ProposalDecision::cases(),
             'targets' => $this->transition->targetYears($academicYear),
             'today' => now()->toDateString(),
-            'suggestedDate' => $proposals === null ? now()->toDateString() : $this->transition->suggestedEnrollmentDate($proposals->getCollection()),
+            'suggestedDate' => $proposals === null ? $this->defaultEnrollmentDate($academicYear) : $this->transition->suggestedEnrollmentDate($proposals->getCollection()),
         ]);
     }
 
@@ -122,7 +129,7 @@ class EnrollmentTransitionController extends Controller
 
         $this->transition->createManual($enrollment, $target, $request->safe()->only(['decision', 'grade_id', 'career_id', 'shift_id', 'section_id', 'notes']), $request->user());
 
-        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Propuesta creada correctamente.');
+        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Prematrícula creada correctamente.');
     }
 
     public function edit(AcademicYear $academicYear, EnrollmentProposal $proposal): View|RedirectResponse
@@ -132,7 +139,7 @@ class EnrollmentTransitionController extends Controller
         if (! $proposal->isProposed()) {
             return redirect()
                 ->route('year-closing.proposals', $academicYear)
-                ->withErrors(['proposal' => 'Solo se puede editar una propuesta en estado Propuesta.']);
+                ->withErrors(['proposal' => 'Solo se puede editar una prematrícula pendiente.']);
         }
 
         $proposal->load(['student', 'sourceEnrollment.grade', 'targetAcademicYear']);
@@ -153,7 +160,7 @@ class EnrollmentTransitionController extends Controller
         $this->ensureBelongsTo($academicYear, $proposal);
         $this->transition->update($proposal, $request->safe()->only(['decision', 'grade_id', 'career_id', 'shift_id', 'section_id', 'notes']), $request->user());
 
-        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Propuesta actualizada correctamente.');
+        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Prematrícula actualizada correctamente.');
     }
 
     public function discard(Request $request, AcademicYear $academicYear, EnrollmentProposal $proposal): RedirectResponse
@@ -161,7 +168,7 @@ class EnrollmentTransitionController extends Controller
         $this->ensureBelongsTo($academicYear, $proposal);
         $this->transition->discard($proposal, $request->user());
 
-        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Propuesta descartada.');
+        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'La prematrícula quedó como «No continúa».');
     }
 
     public function restore(Request $request, AcademicYear $academicYear, EnrollmentProposal $proposal): RedirectResponse
@@ -169,12 +176,19 @@ class EnrollmentTransitionController extends Controller
         $this->ensureBelongsTo($academicYear, $proposal);
         $this->transition->restore($proposal, $request->user());
 
-        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Propuesta restaurada.');
+        return redirect()->route('year-closing.proposals', $academicYear)->with('status', 'Prematrícula restaurada.');
     }
 
     public function confirmBatch(ConfirmEnrollmentProposalsRequest $request, AcademicYear $academicYear): RedirectResponse
     {
         return $this->confirmAndRedirect($request, $academicYear);
+    }
+
+    public function confirmAll(ConfirmAllEnrollmentProposalsRequest $request, AcademicYear $academicYear): RedirectResponse
+    {
+        $result = $this->transition->confirmAll($academicYear, $request->gradeId(), $request->validated('enrolled_on'), $request->user());
+
+        return $this->redirectWithResult($academicYear, $result, $request->gradeId());
     }
 
     public function confirmOne(ConfirmEnrollmentProposalsRequest $request, AcademicYear $academicYear, EnrollmentProposal $proposal): RedirectResponse
@@ -186,7 +200,20 @@ class EnrollmentTransitionController extends Controller
 
     private function confirmAndRedirect(ConfirmEnrollmentProposalsRequest $request, AcademicYear $academicYear): RedirectResponse
     {
-        $result = $this->transition->confirm($request->proposalIds(), $request->validated('enrolled_on'), $request->user());
+        $ids = $request->proposalIds();
+        $result = $this->transition->confirm($ids, $request->validated('enrolled_on'), $request->user(), $request->chosenCareers());
+        $returnGrade = $request->input('return_grade');
+
+        return $this->redirectWithResult($academicYear, $result, is_string($returnGrade) && preg_match('/^[0-9]{1,18}$/', $returnGrade) ? (int) $returnGrade : null);
+    }
+
+    /**
+     * Vuelve al grado desde el que se confirmó, para seguir revisándolo.
+     *
+     * @param  array{created: int, linked: int, skipped: int, no_continue: int, failed: list<array{proposal: int, student: string, reason: string}>, warnings: list<string>}  $result
+     */
+    private function redirectWithResult(AcademicYear $academicYear, array $result, ?int $gradeId = null): RedirectResponse
+    {
         $parts = [
             $result['created'].' matrículas creadas',
             $result['linked'].' enlazadas a una matrícula existente',
@@ -196,9 +223,16 @@ class EnrollmentTransitionController extends Controller
         ];
 
         return redirect()
-            ->route('year-closing.proposals', $academicYear)
+            ->route('year-closing.proposals', array_filter(['academicYear' => $academicYear, 'grade_id' => $gradeId]))
             ->with('status', 'Confirmación terminada: '.implode(', ', $parts).'.')
             ->with('transition_result', $result);
+    }
+
+    private function defaultEnrollmentDate(AcademicYear $academicYear): string
+    {
+        $target = $this->transition->targetYears($academicYear)->first();
+
+        return $target === null ? now()->toDateString() : Carbon::create($target->year, 1, 20)->min(now())->toDateString();
     }
 
     private function ensureBelongsTo(AcademicYear $academicYear, EnrollmentProposal $proposal): void

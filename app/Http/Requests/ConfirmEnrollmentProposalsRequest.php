@@ -33,6 +33,8 @@ class ConfirmEnrollmentProposalsRequest extends FormRequest
     {
         $rules = [
             'enrolled_on' => ['required', 'bail', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'careers' => ['nullable', 'array'],
+            'careers.*' => ['nullable', 'regex:/^[0-9]{1,18}$/'],
         ];
 
         if ($this->route('proposal') === null) {
@@ -60,6 +62,25 @@ class ConfirmEnrollmentProposalsRequest extends FormRequest
     }
 
     /**
+     * Carreras elegidas en las filas: id de carrera por id de propuesta. Las
+     * filas sin elección (lista en blanco) no se incluyen.
+     *
+     * @return array<int, int>
+     */
+    public function chosenCareers(): array
+    {
+        $careers = [];
+
+        foreach ((array) $this->validated('careers', []) as $proposalId => $careerId) {
+            if (filled($careerId)) {
+                $careers[(int) $proposalId] = (int) $careerId;
+            }
+        }
+
+        return $careers;
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array
@@ -68,6 +89,8 @@ class ConfirmEnrollmentProposalsRequest extends FormRequest
             'proposals.required' => 'Seleccione al menos una propuesta.',
             'proposals.array' => 'La selección enviada no es válida.',
             'proposals.*.regex' => 'Hay una propuesta que no es válida.',
+            'careers.array' => 'Las carreras enviadas no son válidas.',
+            'careers.*.regex' => 'Hay una carrera que no es válida.',
             'enrolled_on.required' => 'Ingrese la fecha de matrícula.',
             'enrolled_on.date_format' => 'Ingrese una fecha de matrícula válida.',
             'enrolled_on.before_or_equal' => 'La fecha de matrícula no puede ser futura.',
@@ -80,12 +103,22 @@ class ConfirmEnrollmentProposalsRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            if ($validator->errors()->isNotEmpty() || $this->route('proposal') !== null) {
+            if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
             /** @var AcademicYear $year */
             $year = $this->route('academicYear');
+            $keys = array_keys((array) $this->input('careers', []));
+
+            if ($keys !== [] && ($keys !== array_filter($keys, fn ($key): bool => preg_match('/^[0-9]{1,18}$/', (string) $key) === 1)
+                || EnrollmentProposal::query()->whereIn('id', $keys)->whereHas('sourceEnrollment', fn ($query) => $query->where('academic_year_id', $year->getKey()))->count() !== count($keys))) {
+                $validator->errors()->add('careers', 'Hay carreras de propuestas que no pertenecen a este año.');
+            }
+
+            if ($this->route('proposal') !== null || $validator->errors()->isNotEmpty()) {
+                return;
+            }
             $ids = array_unique(array_map('intval', $this->input('proposals')));
             $found = EnrollmentProposal::query()
                 ->whereIn('id', $ids)

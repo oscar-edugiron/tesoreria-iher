@@ -65,7 +65,7 @@
                     <span class="encabezado-icono"><span class="icono icono-cierre-anio" aria-hidden="true"></span></span>
                     <div>
                         <h1>Cierre de año</h1>
-                        <p>Seleccione el año académico para registrar los resultados de sus matrículas y ver el resumen.</p>
+                        <p>Siga los cuatro pasos de cada año: resultados, prematrícula, confirmar matrícula y cerrar resultados. Son una guía; puede entrar a cualquier paso.</p>
                     </div>
                 </div>
                 @if (session('status'))
@@ -78,40 +78,111 @@
                         @endforeach
                     </div>
                 @endif
-                <section class="panel" aria-label="Años académicos">
-                    <div class="tabla-contenedor">
-                        <table>
-                            <thead><tr><th>Año</th><th>Matrículas</th><th>Con resultado</th><th>Pendientes</th><th>Resultados</th><th>Acciones</th></tr></thead>
-                            <tbody>
-                                @forelse ($years as $row)
-                                    <tr>
-                                        <td>{{ $row['year']->year }}</td>
-                                        <td>{{ $row['total'] }}</td>
-                                        <td>{{ $row['recorded'] }}</td>
-                                        <td>{{ $row['pending'] }}</td>
-                                        <td><span class="insignia {{ $row['closed'] ? 'insignia-gris' : 'insignia-verde' }}">{{ $row['closed'] ? 'Cerrados' : 'Abiertos' }}</span></td>
-                                        <td class="celda-acciones-cierre">
-                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.results', $row['year']) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
-                                            <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.summary', $row['year']) }}"><span class="icono icono-reportes" aria-hidden="true"></span>Resumen</a>
-                                            @can('enrollment-transition.prepare')
-                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.prepare.form', $row['year']) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Preparar propuestas</a>
-                                            @endcan
-                                            @canany(['enrollment-transition.prepare', 'enrollment-transition.confirm'])
-                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.proposals', $row['year']) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Propuestas</a>
-                                            @endcanany
-                                            @if ($row['closed'])
-                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.reopen.form', $row['year']) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Reabrir resultados</a>
+                <section class="lista-anios-cierre" aria-label="Años académicos">
+                    @forelse ($years as $row)
+                        @php
+                            $year = $row['year'];
+                            $steps = collect($row['steps'])->keyBy('number');
+                            $canPrepare = auth()->user()->can('enrollment-transition.prepare');
+                            $canTransition = auth()->user()->canAny(['enrollment-transition.prepare', 'enrollment-transition.confirm']);
+                        @endphp
+                        @if ($row['total'] === 0)
+                            <article class="anio-cierre anio-cierre-compacto" aria-label="Año {{ $year->year }}">
+                                <span><strong>Año {{ $year->year }}</strong> · Sin matrículas todavía.</span>
+                                <div class="paso-acciones">
+                                    <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.results', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
+                                    <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.summary', $year) }}"><span class="icono icono-reportes" aria-hidden="true"></span>Resumen</a>
+                                    @if ($canPrepare)
+                                        @if ($row['next'])
+                                            <form class="formulario-en-linea" method="POST" action="{{ route('year-closing.prepare', $year) }}">
+                                                @csrf
+                                                <input type="hidden" name="target_academic_year_id" value="{{ $row['next']->id }}">
+                                                <button class="boton boton-secundario boton-pequeno" type="submit"><span class="icono icono-matricular" aria-hidden="true"></span>Generar prematrícula {{ $row['next']->year }}</button>
+                                            </form>
+                                        @endif
+                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.prepare.form', $year) }}"><span class="icono icono-ver" aria-hidden="true"></span>Vista previa</a>
+                                    @endif
+                                    @if ($canTransition)
+                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Prematrícula</a>
+                                    @endif
+                                    @if ($row['closed'])
+                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.reopen.form', $year) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Reabrir resultados</a>
+                                    @else
+                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.close.form', $year) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cerrar resultados</a>
+                                    @endif
+                                </div>
+                            </article>
+                            @continue
+                        @endif
+                        <article class="anio-cierre" aria-label="Año {{ $year->year }}">
+                            <div class="anio-cierre-cabecera">
+                                <h2>Año {{ $year->year }}</h2>
+                                <span class="insignia {{ $row['closed'] ? 'insignia-gris' : 'insignia-verde' }}">{{ $row['closed'] ? 'Cerrados' : 'Abiertos' }}</span>
+                                <span class="anio-cierre-datos">{{ $row['total'] }} matrículas · {{ $row['recorded'] }} con resultado · {{ $row['pending'] }} pendientes</span>
+                            </div>
+                            <div class="pasos-tarjeta">
+                                @foreach ($steps as $number => $step)
+                                    @php
+                                        $isCurrent = $step['status'] === 'current';
+                                        $primary = $isCurrent ? 'boton-principal' : 'boton-secundario';
+                                        $stepClass = ['done' => 'paso-hecho', 'current' => 'paso-actual', 'muted' => 'paso-atenuado', 'todo' => ''][$step['status']];
+                                    @endphp
+                                    <div class="paso-cierre {{ $stepClass }}" @if ($isCurrent) aria-current="step" @endif>
+                                        <div class="paso-cierre-titulo">
+                                            <span class="paso-numero" aria-hidden="true">{{ $step['status'] === 'done' ? '✓' : $number }}</span>
+                                            <span>{{ $step['title'] }}@if ($step['status'] === 'done') <span class="solo-lectores">(hecho)</span>@endif</span>
+                                        </div>
+                                        @if ($number === 4)
+                                            <span class="paso-cifra"><span class="insignia {{ $row['closed'] ? 'insignia-gris' : 'insignia-verde' }}">{{ $row['closed'] ? 'Cerrados' : 'Abiertos' }}</span></span>
+                                        @else
+                                            <progress class="barra-progreso" max="{{ max($step['total'], 1) }}" value="{{ $step['done'] }}" aria-label="Avance de {{ $step['title'] }}">{{ $step['percent'] }}%</progress>
+                                            <span class="paso-cifra">{{ $step['done'] }} de {{ $step['total'] }}@if ($number === 1) con resultado @elseif ($number === 2) con prematrícula @else confirmadas @endif ({{ $step['percent'] }}%)</span>
+                                        @endif
+                                        <p class="paso-nota">{{ $step['note'] }}</p>
+                                        <div class="paso-acciones">
+                                            @if ($number === 1)
+                                                <a class="boton {{ $primary }} boton-pequeno" href="{{ route('year-closing.results', $year) }}"><span class="icono icono-matricular" aria-hidden="true"></span>Registrar resultados</a>
+                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.summary', $year) }}"><span class="icono icono-reportes" aria-hidden="true"></span>Resumen</a>
+                                            @elseif ($number === 2)
+                                                @if ($row['next'])
+                                                    @if ($canPrepare)
+                                                        <form class="formulario-en-linea" method="POST" action="{{ route('year-closing.prepare', $year) }}">
+                                                            @csrf
+                                                            <input type="hidden" name="target_academic_year_id" value="{{ $row['next']->id }}">
+                                                            <button class="boton {{ $primary }} boton-pequeno" type="submit"><span class="icono icono-matricular" aria-hidden="true"></span>Generar prematrícula {{ $row['next']->year }}</button>
+                                                        </form>
+                                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.prepare.form', $year) }}"><span class="icono icono-ver" aria-hidden="true"></span>Vista previa</a>
+                                                    @endif
+                                                @else
+                                                    @can('catalogs.manage')
+                                                        <form class="formulario-en-linea" method="POST" action="{{ route('year-closing.next-year.store', $year) }}">
+                                                            @csrf
+                                                            <button class="boton {{ $primary }} boton-pequeno" type="submit"><span class="icono icono-academico" aria-hidden="true"></span>Crear año {{ $row['next_number'] }}</button>
+                                                        </form>
+                                                    @endcan
+                                                    @if ($canPrepare)
+                                                        <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.prepare.form', $year) }}"><span class="icono icono-ver" aria-hidden="true"></span>Vista previa</a>
+                                                    @endif
+                                                @endif
+                                            @elseif ($number === 3)
+                                                @if ($canTransition)
+                                                    <a class="boton {{ $primary }} boton-pequeno" href="{{ route('year-closing.proposals', $year) }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Confirmar matrícula</a>
+                                                @endif
                                             @else
-                                                <a class="boton boton-secundario boton-pequeno" href="{{ route('year-closing.close.form', $row['year']) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cerrar resultados</a>
+                                                @if ($row['closed'])
+                                                    <a class="boton {{ $primary }} boton-pequeno" href="{{ route('year-closing.reopen.form', $year) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Reabrir resultados</a>
+                                                @else
+                                                    <a class="boton {{ $primary }} boton-pequeno" href="{{ route('year-closing.close.form', $year) }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cerrar resultados</a>
+                                                @endif
                                             @endif
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="6">No hay años académicos registrados.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </article>
+                    @empty
+                        <section class="panel"><p class="grafico-vacio">No hay años académicos registrados.</p></section>
+                    @endforelse
                 </section>
             </main>
         </div>
