@@ -9,6 +9,7 @@ use App\Models\Grade;
 use App\Models\Receipt;
 use App\Models\User;
 use App\Services\DashboardSummary;
+use App\Services\FinancialReports;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -178,6 +179,34 @@ class DashboardTest extends TestCase
         $this->assertSame(2027, $this->summary()->resolveYear(null)->year);
         $this->assertSame(2026, $this->summary()->resolveYear(2026)->year);
         $this->assertSame(2027, $this->summary()->resolveYear(2031)->year);
+    }
+
+    public function test_default_year_skips_an_empty_current_year_for_the_latest_one_with_enrollments(): void
+    {
+        $current = AcademicYear::factory()->create(['year' => 2027]);
+        $year2026 = AcademicYear::factory()->create(['year' => 2026]);
+        $year2025 = AcademicYear::factory()->create(['year' => 2025]);
+        AcademicYear::factory()->create(['year' => 2028]);
+        $this->enroll($year2025);
+        $this->enroll($year2026);
+
+        $this->assertSame(2026, $this->summary()->resolveYear(null)->year);
+        $this->assertSame(2026, app(FinancialReports::class)->defaultYear()->year);
+        $this->assertSame(2027, $this->summary()->resolveYear(2027)->year);
+
+        $this->actingAs($this->administrator())->get(route('dashboard'))->assertOk()->assertSee('2026');
+
+        $this->enroll($current);
+        $this->assertSame(2027, $this->summary()->resolveYear(null)->year);
+        $this->assertSame(2027, app(FinancialReports::class)->defaultYear()->year);
+    }
+
+    public function test_default_year_keeps_the_current_year_when_no_year_has_enrollments(): void
+    {
+        AcademicYear::factory()->create(['year' => 2027]);
+        AcademicYear::factory()->create(['year' => 2026]);
+
+        $this->assertSame(2027, $this->summary()->resolveYear(null)->year);
     }
 
     public function test_choosing_another_year_changes_the_figures(): void

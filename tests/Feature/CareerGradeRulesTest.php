@@ -246,6 +246,18 @@ class CareerGradeRulesTest extends TestCase
         $this->assertSame($this->btpi->id, $proposal->career_id);
     }
 
+    public function test_the_student_page_marks_graduates_according_to_the_career(): void
+    {
+        $admin = $this->administrator();
+        $graduate = $this->enroll($this->eleventh, $this->bch, 'Aprobado');
+        $advancing = $this->enroll($this->eleventh, $this->btpi, 'Aprobado');
+
+        $this->actingAs($admin)->get(route('students.show', $graduate->student_id))->assertOk()
+            ->assertSee('Egresado');
+        $this->actingAs($admin)->get(route('students.show', $advancing->student_id))->assertOk()
+            ->assertSee('Aprobado')->assertDontSee('Egresado');
+    }
+
     public function test_twelfth_approved_with_btpi_graduates(): void
     {
         $admin = $this->administrator();

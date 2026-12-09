@@ -9,6 +9,7 @@ use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\Student;
+use App\Services\CareerGradeRules;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -110,7 +111,7 @@ class StudentController extends Controller
         return redirect()->route('students.show', $student)->with('status', 'Estudiante registrado correctamente.');
     }
 
-    public function show(Request $request, Student $student): View
+    public function show(Request $request, Student $student, CareerGradeRules $rules): View
     {
         $enrollments = $request->user()->can('enrollments.view')
             ? $student->enrollments()
@@ -120,7 +121,12 @@ class StudentController extends Controller
                 ->values()
             : collect();
 
-        return view('students.show', ['student' => $student, 'enrollments' => $enrollments]);
+        $graduateIds = $enrollments
+            ->filter(fn (Enrollment $enrollment): bool => $enrollment->isFinished() && $rules->graduates($enrollment))
+            ->pluck('id')
+            ->all();
+
+        return view('students.show', ['student' => $student, 'enrollments' => $enrollments, 'graduateIds' => $graduateIds]);
     }
 
     public function edit(Student $student): View

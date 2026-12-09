@@ -85,6 +85,7 @@ class EnrollmentTransitionController extends Controller
             'decisions' => ProposalDecision::cases(),
             'targets' => $this->transition->targetYears($academicYear),
             'today' => now()->toDateString(),
+            'suggestedDate' => $proposals === null ? now()->toDateString() : $this->transition->suggestedEnrollmentDate($proposals->getCollection()),
         ]);
     }
 

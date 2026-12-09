@@ -420,8 +420,8 @@ class FinancialReports
     }
 
     /**
-     * El año académico que se muestra si no se pide otro: el del año
-     * calendario actual o, si no existe, el más reciente.
+     * El año académico que se muestra si no se pide otro: la misma regla del
+     * panel (`DashboardSummary::resolveYear()`).
      */
     public function defaultYear(): ?AcademicYear
     {

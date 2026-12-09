@@ -548,6 +548,28 @@ class EnrollmentTransition
     }
 
     /**
+     * Fecha de matrícula que se ofrece al confirmar: el 20 de enero del año
+     * destino de las propuestas listadas (el más antiguo si hay varios) o hoy
+     * si esa fecha todavía es futura, porque no se admiten fechas futuras.
+     * Requiere `targetAcademicYear` cargado.
+     *
+     * @param  Collection<int, EnrollmentProposal>  $proposals
+     */
+    public function suggestedEnrollmentDate(Collection $proposals): string
+    {
+        $today = now()->startOfDay();
+        $targetYear = $proposals->map(fn (EnrollmentProposal $proposal): ?int => $proposal->targetAcademicYear?->year)->filter()->min();
+
+        if ($targetYear === null) {
+            return $today->toDateString();
+        }
+
+        $suggested = Carbon::create((int) $targetYear, 1, 20)->startOfDay();
+
+        return ($suggested->greaterThan($today) ? $today : $suggested)->toDateString();
+    }
+
+    /**
      * Aviso de carrera de cada propuesta pendiente que matricula: «Falta elegir
      * la carrera» si el grado la exige y no hay una válida; si no, el motivo de
      * la regla (por ejemplo, carrera en un grado que no la lleva). Las

@@ -254,6 +254,35 @@ class EnrollmentTransitionTest extends TestCase
             ->assertSessionHas('status');
     }
 
+    public function test_the_suggested_enrollment_date_is_january_20_of_a_past_target_year(): void
+    {
+        $this->enroll($this->grades['first'], 'Aprobado');
+        $admin = $this->administrator();
+        $this->prepareAs($admin);
+
+        $this->travelTo(now()->setDate(2036, 3, 1));
+
+        $this->actingAs($admin)->get($this->base().'/propuestas')->assertOk()
+            ->assertSee('value="2035-01-20" max="2036-03-01"', false);
+    }
+
+    public function test_the_suggested_enrollment_date_is_today_when_january_20_of_the_target_is_future(): void
+    {
+        $this->enroll($this->grades['first'], 'Aprobado');
+        $admin = $this->administrator();
+        $this->prepareAs($admin);
+
+        $this->travelTo(now()->setDate(2035, 1, 10));
+
+        $this->actingAs($admin)->get($this->base().'/propuestas')->assertOk()
+            ->assertSee('value="2035-01-10" max="2035-01-10"', false);
+
+        $this->travelTo(now()->setDate(2035, 1, 20));
+
+        $this->actingAs($admin)->get($this->base().'/propuestas')->assertOk()
+            ->assertSee('value="2035-01-20" max="2035-01-20"', false);
+    }
+
     // --- Propuesta manual ---------------------------------------------------------------
 
     public function test_a_manual_proposal_can_be_created_for_a_withdrawn_enrollment(): void

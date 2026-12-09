@@ -197,7 +197,7 @@
                                 </form>
                                 <div class="confirmacion-lote">
                                     <label for="enrolled_on">Fecha de matrícula de las nuevas matrículas</label>
-                                    <input id="enrolled_on" name="enrolled_on" type="date" form="confirmar-lote" value="{{ old('enrolled_on', $today) }}" max="{{ $today }}" required>
+                                    <input id="enrolled_on" name="enrolled_on" type="date" form="confirmar-lote" value="{{ old('enrolled_on', $suggestedDate) }}" max="{{ $today }}" required>
                                     <button class="boton boton-principal" type="submit" form="confirmar-lote">Confirmar seleccionadas</button>
                                 </div>
                             @endif

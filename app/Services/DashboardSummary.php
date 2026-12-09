@@ -22,7 +22,9 @@ class DashboardSummary
 
     /**
      * El año académico a mostrar: el pedido si existe; si no, el del año
-     * calendario actual; si no, el más reciente. Null si no hay años.
+     * calendario actual, salvo que no tenga matrículas y otro año sí las tenga
+     * (entonces el más reciente con matrículas); si no, el más reciente. Null
+     * si no hay años.
      */
     public function resolveYear(?int $requested): ?AcademicYear
     {
@@ -34,7 +36,14 @@ class DashboardSummary
             }
         }
 
-        return AcademicYear::query()->where('year', now()->year)->first()
+        $current = AcademicYear::query()->where('year', now()->year)->first();
+
+        if ($current !== null && $current->enrollments()->exists()) {
+            return $current;
+        }
+
+        return AcademicYear::query()->whereHas('enrollments')->orderByDesc('year')->first()
+            ?? $current
             ?? AcademicYear::query()->orderByDesc('year')->first();
     }
 

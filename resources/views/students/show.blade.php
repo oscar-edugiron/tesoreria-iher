@@ -134,7 +134,12 @@
                                                 @elseif ($enrollment->academic_result === null)
                                                     <span class="insignia insignia-gris">Pendiente</span>
                                                 @else
-                                                    <span class="insignia {{ $enrollment->academic_result === \App\Enums\AcademicResult::Approved ? 'insignia-verde' : 'insignia-roja' }}">{{ $enrollment->academic_result->value }}</span>
+                                                    @if (in_array($enrollment->id, $graduateIds, true))
+                                                        <span class="insignia insignia-verde">{{ $enrollment->academic_result->value }} · Egresado</span>
+                                                        <span class="insignia insignia-verde">Egresado</span>
+                                                    @else
+                                                        <span class="insignia {{ $enrollment->academic_result === \App\Enums\AcademicResult::Approved ? 'insignia-verde' : 'insignia-roja' }}">{{ $enrollment->academic_result->value }}</span>
+                                                    @endif
                                                 @endif
                                             </td>
                                             @canany(['enrollments.update', 'charges.create'])
