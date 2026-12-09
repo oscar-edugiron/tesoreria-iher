@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\BalanceReportRequest;
 use App\Http\Requests\DailyIncomeReportRequest;
 use App\Http\Requests\PeriodReportRequest;
+use App\Http\Requests\SubsedeReportRequest;
 use App\Models\AcademicYear;
 use App\Models\Charge;
 use App\Models\User;
@@ -20,7 +21,7 @@ class ReportController extends Controller
      *
      * @var list<string>
      */
-    private const ENTRY_PERMISSIONS = ['reports.view', 'reports.income', 'receipts.view'];
+    private const ENTRY_PERMISSIONS = ['reports.view', 'reports.income', 'receipts.view', 'subsede-contributions.view'];
 
     public function index(Request $request): View
     {
@@ -32,6 +33,7 @@ class ReportController extends Controller
             'canView' => $user->can('reports.view'),
             'canIncome' => $user->can('reports.income'),
             'canReceipts' => $user->can('receipts.view'),
+            'canSubsedes' => $user->can('subsede-contributions.view'),
         ]);
     }
 
@@ -83,6 +85,18 @@ class ReportController extends Controller
         ] + $this->generation($request));
     }
 
+    public function subsedes(SubsedeReportRequest $request, FinancialReports $reports): View
+    {
+        return view('reports.subsedes', $this->subsedeData($request, $reports) + [
+            'canExport' => $request->user()->can('reports.export'),
+        ]);
+    }
+
+    public function subsedesPrint(SubsedeReportRequest $request, FinancialReports $reports): View
+    {
+        return view('reports.subsedes-print', $this->subsedeData($request, $reports) + $this->generation($request));
+    }
+
     public function pending(BalanceReportRequest $request, FinancialReports $reports): View
     {
         return view('reports.pending', $this->pendingData($request, $reports, false) + [
@@ -111,6 +125,23 @@ class ReportController extends Controller
         }
 
         return view('reports.grade-print', $data + $this->generation($request));
+    }
+
+    /**
+     * Sin años académicos el reporte es null.
+     *
+     * @return array<string, mixed>
+     */
+    private function subsedeData(SubsedeReportRequest $request, FinancialReports $reports): array
+    {
+        $yearId = $request->academicYearId();
+        $year = $yearId === null ? $reports->defaultYear() : AcademicYear::query()->find($yearId);
+
+        return [
+            'report' => $year === null ? null : $reports->subsedeContributions($year),
+            'year' => $year,
+            'years' => AcademicYear::query()->orderByDesc('year')->get(['id', 'year']),
+        ];
     }
 
     /**

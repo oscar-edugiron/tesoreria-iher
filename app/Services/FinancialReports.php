@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ChargeConceptKind;
 use App\Enums\ReceiptStatus;
+use App\Enums\SubsedeContributionConcept;
 use App\Models\AcademicYear;
 use App\Models\Career;
 use App\Models\Charge;
@@ -11,6 +12,7 @@ use App\Models\Grade;
 use App\Models\Receipt;
 use App\Models\Section;
 use App\Models\Shift;
+use App\Models\SubsedeContribution;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -23,6 +25,11 @@ use Illuminate\Support\Facades\DB;
  * emitidos, por fecha de emisión del recibo en la zona horaria de la
  * aplicación. Los recibos anulados nunca suman. Los montos son cadenas
  * decimales con bcmath y nunca se calculan a partir de las tarifas.
+ *
+ * Las entregas emitidas de las subsedes (`subsede_contributions`, por fecha
+ * `received_at`) suman en los reportes 1, 2 y 3 en una línea aparte y en el
+ * total general; las anuladas nunca suman. `total` es siempre el total
+ * general, con `receiptsTotal` y `subsedeTotal` por separado.
  */
 class FinancialReports
 {
@@ -69,7 +76,12 @@ class FinancialReports
      *
      * @return array{
      *     total: string,
+     *     receiptsTotal: string,
+     *     subsedeTotal: string,
      *     count: int,
+     *     subsedeCount: int,
+     *     subsedes: list<array{id: int, number: string, time: string, subsede: string, concept: string, months: string, students: int, receivedBy: string, total: string}>,
+     *     subsedesVoided: list<array{id: int, number: string, subsede: string, concept: string, total: string, voidedBy: string, voidedAt: string, reason: string}>,
      *     receipts: list<array{id: int, number: string, time: string, student: string, concepts: string, method: string, cashier: string, total: string}>,
      *     byCashier: list<array{name: string, count: int, total: string}>,
      *     byMethod: list<array{method: string, count: int, total: string}>,
@@ -108,6 +120,28 @@ class FinancialReports
             ->orderBy('id')
             ->get();
 
+        $contributions = SubsedeContribution::query()
+            ->where('status', ReceiptStatus::Issued->value)
+            ->whereBetween('received_at', [$from, $to])
+            ->when($cashierId !== null, fn ($query) => $query->where('received_by', $cashierId))
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+
+        $voidedContributions = SubsedeContribution::query()
+            ->where('status', ReceiptStatus::Voided->value)
+            ->whereBetween('received_at', [$from, $to])
+            ->when($cashierId !== null, fn ($query) => $query->where('received_by', $cashierId))
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+
+        $subsedeTotal = '0.00';
+
+        foreach ($contributions as $contribution) {
+            $subsedeTotal = bcadd($subsedeTotal, bcadd((string) $contribution->amount, '0', 2), 2);
+        }
+
         $total = '0.00';
         $byCashier = [];
         $byMethod = [];
@@ -143,8 +177,32 @@ class FinancialReports
         usort($byCashier, fn (array $a, array $b): int => strcmp(mb_strtolower($a['name']), mb_strtolower($b['name'])));
 
         return [
-            'total' => $total,
+            'total' => bcadd($total, $subsedeTotal, 2),
+            'receiptsTotal' => $total,
+            'subsedeTotal' => $subsedeTotal,
             'count' => count($rows),
+            'subsedeCount' => $contributions->count(),
+            'subsedes' => $contributions->map(fn (SubsedeContribution $contribution): array => [
+                'id' => (int) $contribution->id,
+                'number' => $contribution->formatted_number,
+                'time' => $contribution->received_at->format('H:i'),
+                'subsede' => $contribution->subsede_name,
+                'concept' => $contribution->concept->value,
+                'months' => implode(', ', $contribution->month_names),
+                'students' => (int) $contribution->students_count,
+                'receivedBy' => $contribution->received_by_name,
+                'total' => bcadd((string) $contribution->amount, '0', 2),
+            ])->all(),
+            'subsedesVoided' => $voidedContributions->map(fn (SubsedeContribution $contribution): array => [
+                'id' => (int) $contribution->id,
+                'number' => $contribution->formatted_number,
+                'subsede' => $contribution->subsede_name,
+                'concept' => $contribution->concept->value,
+                'total' => bcadd((string) $contribution->amount, '0', 2),
+                'voidedBy' => (string) $contribution->voided_by_name,
+                'voidedAt' => $contribution->voided_at?->format('d/m/Y H:i') ?? '',
+                'reason' => (string) $contribution->void_reason,
+            ])->all(),
             'receipts' => $rows,
             'byCashier' => $byCashier,
             'byMethod' => array_values($byMethod),
@@ -178,6 +236,9 @@ class FinancialReports
      *
      * @return array{
      *     total: string,
+     *     receiptsTotal: string,
+     *     subsedeTotal: string,
+     *     subsedeCount: int,
      *     receiptCount: int,
      *     paymentCount: int,
      *     byConcept: list<array{id: int, name: string, kind: string, amount: string, count: int}>,
@@ -195,6 +256,19 @@ class FinancialReports
             ->selectRaw('COUNT(*) as receipts, COALESCE(SUM(receipts.total), 0) as total')
             ->first();
 
+        $subsede = $this->issuedContributions($start, $end)
+            ->selectRaw('COUNT(*) as contributions, COALESCE(SUM(subsede_contributions.amount), 0) as total')
+            ->first();
+        $subsedeTotal = bcadd((string) $subsede->total, '0', 2);
+        $subsedeCount = (int) $subsede->contributions;
+        $receiptsTotal = bcadd((string) $totals->total, '0', 2);
+
+        $byConcept = $concepts['rows'];
+
+        if ($subsedeCount > 0) {
+            $byConcept[] = ['id' => 0, 'name' => 'Aportes de subsedes', 'kind' => 'Subsedes', 'amount' => $subsedeTotal, 'count' => $subsedeCount];
+        }
+
         $granularity = (int) $start->diffInDays($end->copy()->startOfDay()) + 1 > self::DAILY_SERIES_MAX_DAYS ? 'month' : 'day';
         $series = $this->series($start, $end, $granularity);
 
@@ -203,10 +277,13 @@ class FinancialReports
         $labels = array_map(fn (string $label, int $index): string => $index % $step === 0 ? $label : '', $labels, array_keys($labels));
 
         return [
-            'total' => bcadd((string) $totals->total, '0', 2),
+            'total' => bcadd($receiptsTotal, $subsedeTotal, 2),
+            'receiptsTotal' => $receiptsTotal,
+            'subsedeTotal' => $subsedeTotal,
+            'subsedeCount' => $subsedeCount,
             'receiptCount' => (int) $totals->receipts,
             'paymentCount' => array_sum(array_column($concepts['rows'], 'count')),
-            'byConcept' => $concepts['rows'],
+            'byConcept' => $byConcept,
             'granularity' => $granularity,
             'series' => array_map(fn (array $row): array => array_diff_key($row, ['chartLabel' => true]), $series),
             'chart' => $this->dashboard->lineChart(array_column($series, 'amount'), $labels),
@@ -221,6 +298,9 @@ class FinancialReports
      *
      * @return array{
      *     total: string,
+     *     receiptsTotal: string,
+     *     subsedeTotal: string,
+     *     subsedeCount: int,
      *     paymentCount: int,
      *     rows: list<array{id: int, name: string, kind: string, amount: string, count: int, percent: string}>,
      *     monthly: list<array{month: int, name: string, amount: string, count: int}>
@@ -231,15 +311,27 @@ class FinancialReports
         [$start, $end] = $this->bounds($from, $to);
         $concepts = $this->conceptTotals($start, $end);
 
-        $total = '0.00';
+        $receiptsTotal = '0.00';
         $paymentCount = 0;
 
         foreach ($concepts['rows'] as $row) {
-            $total = bcadd($total, $row['amount'], 2);
+            $receiptsTotal = bcadd($receiptsTotal, $row['amount'], 2);
             $paymentCount += $row['count'];
         }
 
-        $rows = array_map(fn (array $row): array => $row + ['percent' => $this->percent($row['amount'], $total)], $concepts['rows']);
+        $subsedeRows = $this->contributionConceptRows($start, $end);
+        $subsedeTotal = '0.00';
+        $subsedeCount = 0;
+
+        foreach ($subsedeRows as $row) {
+            $subsedeTotal = bcadd($subsedeTotal, $row['amount'], 2);
+            $subsedeCount += $row['count'];
+        }
+
+        $total = bcadd($receiptsTotal, $subsedeTotal, 2);
+        $paymentCount += $subsedeCount;
+
+        $rows = array_map(fn (array $row): array => $row + ['percent' => $this->percent($row['amount'], $total)], array_merge($concepts['rows'], $subsedeRows));
 
         $monthly = [];
 
@@ -256,10 +348,75 @@ class FinancialReports
 
         return [
             'total' => $total,
+            'receiptsTotal' => $receiptsTotal,
+            'subsedeTotal' => $subsedeTotal,
+            'subsedeCount' => $subsedeCount,
             'paymentCount' => $paymentCount,
             'rows' => $rows,
             'monthly' => $monthly,
         ];
+    }
+
+    /**
+     * Reporte 7: por año académico, una fila por subsede con entregas emitidas
+     * y sus totales de matrícula, libros y aporte de mensualidad, más los
+     * meses cubiertos por los aportes de mensualidad (unión de los meses de
+     * todas sus entregas). Las anuladas no suman.
+     *
+     * @return array{
+     *     rows: list<array{id: int, name: string, enrollment: string, books: string, monthly: string, total: string, count: int, months: list<string>}>,
+     *     totals: array{enrollment: string, books: string, monthly: string, total: string, count: int}
+     * }
+     */
+    public function subsedeContributions(AcademicYear $year): array
+    {
+        $contributions = SubsedeContribution::query()
+            ->where('academic_year_id', $year->id)
+            ->where('status', ReceiptStatus::Issued->value)
+            ->orderByDesc('id')
+            ->get(['id', 'subsede_id', 'subsede_name', 'concept', 'months', 'amount']);
+
+        $columns = [
+            SubsedeContributionConcept::Enrollment->value => 'enrollment',
+            SubsedeContributionConcept::Books->value => 'books',
+            SubsedeContributionConcept::MonthlyContribution->value => 'monthly',
+        ];
+
+        $rows = [];
+
+        foreach ($contributions as $contribution) {
+            $id = (int) $contribution->subsede_id;
+            $rows[$id] ??= ['id' => $id, 'name' => $contribution->subsede_name, 'enrollment' => '0.00', 'books' => '0.00', 'monthly' => '0.00', 'total' => '0.00', 'count' => 0, 'monthNumbers' => []];
+
+            $column = $columns[$contribution->concept->value];
+            $amount = bcadd((string) $contribution->amount, '0', 2);
+            $rows[$id][$column] = bcadd($rows[$id][$column], $amount, 2);
+            $rows[$id]['total'] = bcadd($rows[$id]['total'], $amount, 2);
+            $rows[$id]['count']++;
+            $rows[$id]['monthNumbers'] = array_merge($rows[$id]['monthNumbers'], $contribution->month_numbers);
+        }
+
+        $rows = array_values($rows);
+        usort($rows, fn (array $a, array $b): int => [mb_strtolower($a['name']), $a['id']] <=> [mb_strtolower($b['name']), $b['id']]);
+
+        $totals = ['enrollment' => '0.00', 'books' => '0.00', 'monthly' => '0.00', 'total' => '0.00', 'count' => 0];
+
+        foreach ($rows as &$row) {
+            $numbers = array_values(array_unique($row['monthNumbers']));
+            sort($numbers);
+            $row['months'] = array_map(fn (int $month): string => Charge::MONTH_NAMES[$month] ?? (string) $month, $numbers);
+            unset($row['monthNumbers']);
+
+            foreach (['enrollment', 'books', 'monthly', 'total'] as $column) {
+                $totals[$column] = bcadd($totals[$column], $row[$column], 2);
+            }
+
+            $totals['count'] += $row['count'];
+        }
+
+        unset($row);
+
+        return ['rows' => $rows, 'totals' => $totals];
     }
 
     /**
@@ -782,6 +939,40 @@ class FinancialReports
             ->whereBetween('receipts.issued_at', [$start, $end]);
     }
 
+    private function issuedContributions(Carbon $start, Carbon $end): Builder
+    {
+        return DB::table('subsede_contributions')
+            ->where('subsede_contributions.status', ReceiptStatus::Issued->value)
+            ->whereBetween('subsede_contributions.received_at', [$start, $end]);
+    }
+
+    /**
+     * Una fila por concepto de las entregas emitidas del período, en el orden
+     * Matrícula, Libros, Aporte de mensualidad; solo los que tienen dinero.
+     *
+     * @return list<array{id: int, name: string, kind: string, amount: string, count: int}>
+     */
+    private function contributionConceptRows(Carbon $start, Carbon $end): array
+    {
+        $totals = $this->issuedContributions($start, $end)
+            ->groupBy('subsede_contributions.concept')
+            ->selectRaw('subsede_contributions.concept as concept, SUM(subsede_contributions.amount) as amount, COUNT(*) as contributions')
+            ->get()
+            ->keyBy('concept');
+
+        $rows = [];
+
+        foreach (SubsedeContributionConcept::cases() as $concept) {
+            $row = $totals[$concept->value] ?? null;
+
+            if ($row !== null) {
+                $rows[] = ['id' => 0, 'name' => 'Subsedes · '.$concept->value, 'kind' => 'Subsedes', 'amount' => bcadd((string) $row->amount, '0', 2), 'count' => (int) $row->contributions];
+            }
+        }
+
+        return $rows;
+    }
+
     /**
      * Dinero por concepto (y por mes de la mensualidad) de los recibos
      * emitidos del período: una línea de pago es un cargo y un concepto.
@@ -848,6 +1039,11 @@ class FinancialReports
             ->groupBy('bucket')
             ->pluck('total', 'bucket');
 
+        $contributionIncome = $this->issuedContributions($start, $end)
+            ->selectRaw("DATE_FORMAT(subsede_contributions.received_at, '{$format}') as bucket, SUM(subsede_contributions.amount) as total")
+            ->groupBy('bucket')
+            ->pluck('total', 'bucket');
+
         $series = [];
         $cursor = $granularity === 'day' ? $start->copy()->startOfDay() : $start->copy()->startOfMonth();
 
@@ -862,7 +1058,7 @@ class FinancialReports
                 'chartLabel' => $granularity === 'day'
                     ? $cursor->format('d/m')
                     : self::MONTH_LABELS[$cursor->month - 1].' '.$cursor->format('y'),
-                'amount' => bcadd((string) ($income[$key] ?? '0'), '0', 2),
+                'amount' => bcadd(bcadd((string) ($income[$key] ?? '0'), '0', 2), bcadd((string) ($contributionIncome[$key] ?? '0'), '0', 2), 2),
             ];
 
             $granularity === 'day' ? $cursor->addDay() : $cursor->addMonthNoOverflow();

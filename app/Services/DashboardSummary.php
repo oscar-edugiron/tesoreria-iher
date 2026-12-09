@@ -105,7 +105,7 @@ class DashboardSummary
 
     /**
      * Lo cobrado en cada mes (enero a diciembre) del año calendario dado,
-     * solo con recibos emitidos.
+     * solo con recibos y entregas de subsedes emitidos.
      *
      * @return list<string>
      */
@@ -120,10 +120,17 @@ class DashboardSummary
             ->groupBy('month')
             ->pluck('total', 'month');
 
+        $contributionRows = DB::table('subsede_contributions')
+            ->where('status', ReceiptStatus::Issued->value)
+            ->whereBetween('received_at', [$start, $start->copy()->endOfYear()])
+            ->selectRaw('MONTH(received_at) as month, SUM(amount) as total')
+            ->groupBy('month')
+            ->pluck('total', 'month');
+
         $income = [];
 
         foreach (range(1, 12) as $month) {
-            $income[] = bcadd((string) ($rows[$month] ?? '0'), '0', 2);
+            $income[] = bcadd(bcadd((string) ($rows[$month] ?? '0'), '0', 2), bcadd((string) ($contributionRows[$month] ?? '0'), '0', 2), 2);
         }
 
         return $income;
@@ -298,12 +305,17 @@ class DashboardSummary
 
     private function collectedBetween(Carbon $from, Carbon $to): string
     {
-        $total = DB::table('receipts')
+        $receipts = DB::table('receipts')
             ->where('status', ReceiptStatus::Issued->value)
             ->whereBetween('issued_at', [$from, $to])
             ->sum('total');
 
-        return bcadd((string) $total, '0', 2);
+        $contributions = DB::table('subsede_contributions')
+            ->where('status', ReceiptStatus::Issued->value)
+            ->whereBetween('received_at', [$from, $to])
+            ->sum('amount');
+
+        return bcadd(bcadd((string) $receipts, '0', 2), bcadd((string) $contributions, '0', 2), 2);
     }
 
     /**

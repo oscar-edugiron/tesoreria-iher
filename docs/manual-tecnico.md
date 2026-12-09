@@ -196,6 +196,9 @@ erDiagram
 | `payments` | Líneas de un recibo | Cada línea abona a un cargo |
 | `receipt_counters` | Contador de recibos | Una sola fila (id = 1), bloqueada al emitir |
 | `enrollment_proposals` | Borradores de matrícula del año siguiente | Una por matrícula de origen |
+| `subsedes` | Catálogo de subsedes del departamento | Nombre único; se desactivan, no se borran |
+| `subsede_contributions` | Entregas de dinero de las subsedes | Número SUB correlativo, copia del nombre de la subsede y de quien recibe, `months` como texto «2,5». Estado Emitido o Anulado; no se editan ni se borran |
+| `subsede_contribution_counters` | Contador de entregas de subsedes | Una sola fila (id = 1), bloqueada al registrar |
 
 ### Características de MySQL que usa el esquema
 
@@ -231,6 +234,7 @@ Están en `app/Services`. Cada uno concentra una parte de la lógica de negocio.
 |---|---|
 | `EnrollmentChargeGenerator` | Genera los cargos de una matrícula (matrícula, libros y 10 mensualidades) con las tarifas de su año, grado y carrera |
 | `PaymentRegistrar` | Registra un cobro completo y emite el recibo |
+| `SubsedeContributionRegistrar` | Registra una entrega de una subsede y le asigna el número SUB |
 | `AccountStatement` | Arma el estado de cuenta de un estudiante |
 | `DashboardSummary` | Cifras y gráficos del panel |
 | `FinancialReports` | Los seis reportes financieros |
@@ -248,10 +252,15 @@ Están en `app/Services`. Cada uno concentra una parte de la lógica de negocio.
 
 Ver el flujo detallado en la sección 9.2.
 
+### `SubsedeContributionRegistrar::register()`
+
+Una sola transacción: bloquea la subsede (debe estar activa), devuelve la entrega existente si el `submission_token` ya se usó, valida meses, monto y año, bloquea la fila de `subsede_contribution_counters`, suma 1 y guarda la entrega con copia del nombre de la subsede y de quien recibe. No toca cargos, pagos ni recibos de estudiantes.
+
 ### `FinancialReports`
 
 - **Ingreso = suma de las líneas de pago (`payments.amount`) de recibos Emitidos**, por fecha del recibo. Nunca se suman montos de cargos como ingreso.
 - Una línea de pago corresponde a un solo cargo y un solo concepto, así que agrupar por concepto no duplica dinero.
+- Las entregas Emitidas de subsedes (`subsede_contributions`, por `received_at`) suman aparte en los reportes de ingresos y en el panel; `total` es el total general y `receiptsTotal` / `subsedeTotal` lo separan. El reporte «Aportes por subsede» es `subsedeContributions()`.
 - Los reportes de saldos usan la misma regla de pendiente que el estado de cuenta, y filtran por **año académico**, no por fecha de pago.
 
 ### `AcademicYearClosing` y `EnrollmentTransition`

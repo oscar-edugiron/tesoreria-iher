@@ -18,6 +18,9 @@
         </header>
         <h1>Ingresos por concepto</h1>
         <p class="reporte-filtros">Período: del {{ $filters['fromLabel'] }} al {{ $filters['toLabel'] }}</p>
+        @if ($report['subsedeCount'] > 0)
+            <p>Recibos de estudiantes: {{ \App\Support\Money::format($report['receiptsTotal']) }} · Aportes de subsedes: {{ \App\Support\Money::format($report['subsedeTotal']) }}</p>
+        @endif
         @if ($report['rows'] === [])
             <p>No hay ingresos en este período.</p>
         @else

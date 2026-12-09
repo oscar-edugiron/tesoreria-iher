@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Anular entrega de subsede | Tesorería IHER</title>
+    <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+</head>
+<body>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @canany(['subsedes.manage', 'subsede-contributions.view'])
+                    <a class="lateral-enlace activo" href="{{ route('subsedes.home') }}" aria-current="page"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
+                @endcanany
+                @canany(['reports.view', 'reports.income', 'receipts.view'])
+                    <a class="lateral-enlace" href="{{ route('reports.index') }}"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
+                @endcanany
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('academic-results.manage')
+                    <a class="lateral-enlace" href="{{ route('year-closing.index') }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cierre de año</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('subsede-contributions.show', $contribution) }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a la entrega</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-anular" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Anular entrega</h1>
+                        <p>Confirme los datos antes de anular.</p>
+                    </div>
+                </div>
+                <section class="panel panel-formulario" aria-label="Datos de la entrega">
+                    <dl class="ficha">
+                        <dt>Entrega n.º</dt><dd>{{ $contribution->formatted_number }}</dd>
+                        <dt>Fecha y hora</dt><dd>{{ $contribution->received_at->format('d/m/Y H:i') }}</dd>
+                        <dt>Subsede</dt><dd>{{ $contribution->subsede_name }}</dd>
+                        <dt>Concepto</dt><dd>{{ $contribution->concept->value }}</dd>
+                        <dt>Monto</dt><dd>{{ $contribution->formatted_amount }}</dd>
+                    </dl>
+                    <p class="aviso">Al anular, la entrega deja de sumar en los reportes y en el panel. El número no se reutiliza.</p>
+                    @if ($errors->any())
+                        <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                    @endif
+                    <form method="POST" action="{{ route('subsede-contributions.void', $contribution) }}">
+                        @csrf
+                        @method('PATCH')
+                        <div class="campo">
+                            <label for="void_reason">Motivo de la anulación</label>
+                            <input id="void_reason" name="void_reason" type="text" value="{{ old('void_reason') }}" maxlength="255" required>
+                        </div>
+                        <div class="acciones">
+                            <button class="boton boton-peligro" type="submit">Anular entrega</button>
+                            <a class="boton boton-secundario" href="{{ route('subsede-contributions.show', $contribution) }}">Cancelar</a>
+                        </div>
+                    </form>
+                </section>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

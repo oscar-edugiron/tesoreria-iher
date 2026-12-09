@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Crear subsede | Tesorería IHER</title>
+    <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+</head>
+<body>
+    <div class="app">
+        <aside class="lateral no-imprimir">
+            <img class="logo" src="{{ asset('img/logo-iher.webp') }}" alt="IHER, Instituto Hondureño de Educación por Radio" width="1536" height="1024">
+            <nav aria-label="Navegación principal">
+                @can('dashboard.view')
+                    <a class="lateral-enlace" href="{{ route('dashboard') }}"><span class="icono icono-inicio" aria-hidden="true"></span>Inicio</a>
+                @endcan
+                @can('students.view')
+                    <a class="lateral-enlace" href="{{ route('students.index') }}"><span class="icono icono-estudiantes" aria-hidden="true"></span>Estudiantes</a>
+                @endcan
+                @can('receipts.view')
+                    <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
+                @endcan
+                @canany(['subsedes.manage', 'subsede-contributions.view'])
+                    <a class="lateral-enlace activo" href="{{ route('subsedes.home') }}" aria-current="page"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
+                @endcanany
+                @canany(['reports.view', 'reports.income', 'receipts.view'])
+                    <a class="lateral-enlace" href="{{ route('reports.index') }}"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
+                @endcanany
+                @can('catalogs.manage')
+                    <a class="lateral-enlace" href="{{ route('catalogs.home') }}"><span class="icono icono-academico" aria-hidden="true"></span>Organización académica</a>
+                @endcan
+                @can('academic-results.manage')
+                    <a class="lateral-enlace" href="{{ route('year-closing.index') }}"><span class="icono icono-cierre-anio" aria-hidden="true"></span>Cierre de año</a>
+                @endcan
+                @can('fees.manage')
+                    <a class="lateral-enlace" href="{{ route('charge-concepts.index') }}"><span class="icono icono-conceptos" aria-hidden="true"></span>Conceptos de cobro</a>
+                    <a class="lateral-enlace" href="{{ route('fees.index') }}"><span class="icono icono-tarifas" aria-hidden="true"></span>Tarifas</a>
+                @endcan
+                @can('users.view')
+                    <a class="lateral-enlace" href="{{ route('users.index') }}"><span class="icono icono-usuarios" aria-hidden="true"></span>Usuarios</a>
+                @endcan
+            </nav>
+        </aside>
+        <div class="principal">
+            <header class="barra no-imprimir">
+                <details class="usuario">
+                    <summary>
+                        <span class="usuario-iniciales" aria-hidden="true">{{ auth()->user()->initials }}</span>
+                        <span class="usuario-datos">
+                            <span class="usuario-nombre">{{ auth()->user()->name }}</span>
+                            <span class="usuario-rol">{{ auth()->user()->getRoleNames()->first() ?? 'Sin rol' }}</span>
+                        </span>
+                        <span class="icono icono-abajo" aria-hidden="true"></span>
+                    </summary>
+                    <div class="usuario-menu">
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="boton boton-secundario boton-bloque" type="submit"><span class="icono icono-salir" aria-hidden="true"></span>Cerrar sesión</button>
+                        </form>
+                    </div>
+                </details>
+            </header>
+            <main class="contenido">
+                <a class="enlace-volver" href="{{ route('subsedes.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver al catálogo de subsedes</a>
+                <div class="encabezado-pagina">
+                    <span class="encabezado-icono"><span class="icono icono-subsedes" aria-hidden="true"></span></span>
+                    <div>
+                        <h1>Crear subsede</h1>
+                        <p>Complete los datos de la nueva subsede.</p>
+                    </div>
+                </div>
+                <section class="panel panel-formulario" aria-label="Datos de la subsede">
+                    @if ($errors->any())
+                        <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                    @endif
+                    <form method="POST" action="{{ route('subsedes.store') }}">
+                        @csrf
+                        <div class="campo"><label for="name">Nombre</label><input id="name" name="name" value="{{ old('name') }}" maxlength="100" required></div>
+                        <div class="campo"><label for="municipality">Municipio (opcional)</label><input id="municipality" name="municipality" value="{{ old('municipality') }}" maxlength="100"></div>
+                        <div class="campo"><label for="treasurer_name">Tesorero o encargado (opcional)</label><input id="treasurer_name" name="treasurer_name" value="{{ old('treasurer_name') }}" maxlength="150"></div>
+                        <div class="campo"><label for="phone">Teléfono (opcional)</label><input id="phone" name="phone" value="{{ old('phone') }}" maxlength="20"></div>
+                        <div class="acciones">
+                            <button class="boton boton-principal" type="submit">Crear subsede</button>
+                            <a class="boton boton-secundario" href="{{ route('subsedes.index') }}">Cancelar</a>
+                        </div>
+                    </form>
+                </section>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

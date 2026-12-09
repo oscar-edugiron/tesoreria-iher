@@ -20,6 +20,9 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @canany(['subsedes.manage', 'subsede-contributions.view'])
+                    <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
+                @endcanany
                 @canany(['reports.view', 'reports.income', 'receipts.view'])
                     <a class="lateral-enlace activo" href="{{ route('reports.index') }}" aria-current="page"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
                 @endcanany
@@ -108,6 +111,11 @@
                         <span class="tarjeta-cifra-detalle">{{ $filters['dateLabel'] }}</span>
                     </div>
                     <div class="tarjeta-cifra tarjeta-cifra-oscura">
+                        <span class="tarjeta-cifra-numero">{{ \App\Support\Money::format($report['subsedeTotal']) }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Aportes de subsedes</span>
+                        <span class="tarjeta-cifra-detalle">Recibos de estudiantes: {{ \App\Support\Money::format($report['receiptsTotal']) }}</span>
+                    </div>
+                    <div class="tarjeta-cifra tarjeta-cifra-oscura">
                         <span class="tarjeta-cifra-numero">{{ $report['count'] }}</span>
                         <span class="tarjeta-cifra-etiqueta">Recibos válidos</span>
                     </div>
@@ -133,7 +141,7 @@
                                         </tr>
                                     @endforeach
                                 </tbody>
-                                <tfoot><tr><th colspan="6">Total</th><td class="monto">{{ \App\Support\Money::format($report['total']) }}</td></tr></tfoot>
+                                <tfoot><tr><th colspan="6">Total de recibos</th><td class="monto">{{ \App\Support\Money::format($report['receiptsTotal']) }}</td></tr></tfoot>
                             </table>
                         </div>
                         <h3 class="reporte-subtitulo">Subtotal por cajero</h3>
@@ -154,6 +162,57 @@
                                 <tbody>
                                     @foreach ($report['byMethod'] as $row)
                                         <tr><td>{{ $row['method'] }}</td><td class="monto">{{ $row['count'] }}</td><td class="monto">{{ \App\Support\Money::format($row['total']) }}</td></tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </section>
+                <section class="panel" aria-labelledby="titulo-subsedes">
+                    <h2 id="titulo-subsedes">Aportes de subsedes</h2>
+                    @if ($report['subsedes'] === [])
+                        <p class="grafico-vacio">No hay entregas de subsedes en esta fecha.</p>
+                    @else
+                        <div class="tabla-contenedor">
+                            <table class="tabla-reporte">
+                                <thead><tr><th>Entrega</th><th>Hora</th><th>Subsede</th><th>Concepto</th><th>Meses</th><th class="monto">Estudiantes</th><th>Recibido por</th><th class="monto">Monto</th></tr></thead>
+                                <tbody>
+                                    @foreach ($report['subsedes'] as $contribution)
+                                        <tr>
+                                            <td><a href="{{ route('subsede-contributions.show', $contribution['id']) }}">{{ $contribution['number'] }}</a></td>
+                                            <td>{{ $contribution['time'] }}</td>
+                                            <td>{{ $contribution['subsede'] }}</td>
+                                            <td>{{ $contribution['concept'] }}</td>
+                                            <td>{{ $contribution['months'] === '' ? '—' : $contribution['months'] }}</td>
+                                            <td class="monto">{{ $contribution['students'] }}</td>
+                                            <td>{{ $contribution['receivedBy'] }}</td>
+                                            <td class="monto">{{ \App\Support\Money::format($contribution['total']) }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                                <tfoot><tr><th colspan="7">Subtotal «Aportes de subsedes» ({{ $report['subsedeCount'] }})</th><td class="monto">{{ \App\Support\Money::format($report['subsedeTotal']) }}</td></tr></tfoot>
+                            </table>
+                        </div>
+                    @endif
+                    <h3 class="reporte-subtitulo">Entregas de subsedes anuladas de este día</h3>
+                    <p>Registradas en esta fecha y anuladas después. No suman en el total.</p>
+                    @if ($report['subsedesVoided'] === [])
+                        <p class="grafico-vacio">No hay entregas anuladas de esta fecha.</p>
+                    @else
+                        <div class="tabla-contenedor">
+                            <table class="tabla-reporte">
+                                <thead><tr><th>Entrega</th><th>Subsede</th><th>Concepto</th><th class="monto">Monto</th><th>Anulada por</th><th>Fecha de anulación</th><th>Motivo</th></tr></thead>
+                                <tbody>
+                                    @foreach ($report['subsedesVoided'] as $contribution)
+                                        <tr>
+                                            <td><a href="{{ route('subsede-contributions.show', $contribution['id']) }}">{{ $contribution['number'] }}</a></td>
+                                            <td>{{ $contribution['subsede'] }}</td>
+                                            <td>{{ $contribution['concept'] }}</td>
+                                            <td class="monto">{{ \App\Support\Money::format($contribution['total']) }}</td>
+                                            <td>{{ $contribution['voidedBy'] }}</td>
+                                            <td>{{ $contribution['voidedAt'] }}</td>
+                                            <td>{{ $contribution['reason'] }}</td>
+                                        </tr>
                                     @endforeach
                                 </tbody>
                             </table>

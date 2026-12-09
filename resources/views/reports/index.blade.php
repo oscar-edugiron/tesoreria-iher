@@ -20,6 +20,9 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @canany(['subsedes.manage', 'subsede-contributions.view'])
+                    <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
+                @endcanany
                 @canany(['reports.view', 'reports.income', 'receipts.view'])
                     <a class="lateral-enlace activo" href="{{ route('reports.index') }}" aria-current="page"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
                 @endcanany
@@ -68,7 +71,7 @@
                         <p>Consulte e imprima los ingresos de la tesorería.</p>
                     </div>
                 </div>
-                @if ($canView || $canIncome || $canReceipts)
+                @if ($canView || $canIncome || $canReceipts || $canSubsedes)
                     <div class="accesos">
                         @if ($canIncome)
                             <a class="acceso" href="{{ route('reports.daily') }}">
@@ -97,6 +100,13 @@
                                 <span class="acceso-icono"><span class="icono icono-academico" aria-hidden="true"></span></span>
                                 <span class="acceso-nombre">General por grado y sección</span>
                                 <span class="acceso-descripcion">Matrícula, mensualidades y libros pagados por estudiante.</span>
+                            </a>
+                        @endif
+                        @if ($canSubsedes)
+                            <a class="acceso" href="{{ route('reports.subsedes') }}">
+                                <span class="acceso-icono"><span class="icono icono-subsedes" aria-hidden="true"></span></span>
+                                <span class="acceso-nombre">Aportes por subsede</span>
+                                <span class="acceso-descripcion">Matrícula, libros y aportes de mensualidad por subsede y año.</span>
                             </a>
                         @endif
                         @if ($canReceipts)

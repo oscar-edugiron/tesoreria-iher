@@ -19,7 +19,8 @@
         <h1>Ingresos por período</h1>
         <p class="reporte-filtros">Período: del {{ $filters['fromLabel'] }} al {{ $filters['toLabel'] }}</p>
         <p><strong>Total recaudado: {{ \App\Support\Money::format($report['total']) }}</strong> · Recibos emitidos: {{ $report['receiptCount'] }} · Líneas de pago: {{ $report['paymentCount'] }}</p>
-        @if ($report['receiptCount'] === 0)
+        <p>Recibos de estudiantes: {{ \App\Support\Money::format($report['receiptsTotal']) }} · Aportes de subsedes: {{ \App\Support\Money::format($report['subsedeTotal']) }}</p>
+        @if ($report['receiptCount'] === 0 && $report['subsedeCount'] === 0)
             <p>No hay ingresos en este período.</p>
         @else
             <h2 class="reporte-subtitulo">Ingresos por concepto</h2>

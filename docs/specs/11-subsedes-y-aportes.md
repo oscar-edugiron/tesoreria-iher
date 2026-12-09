@@ -102,3 +102,15 @@ Solo el Administrador los recibe por ahora.
 7. El reporte por subsede muestra totales correctos y meses cubiertos.
 8. Sin permiso, 403 en cada ruta.
 9. No cambia ningún cargo, pago o recibo de estudiantes.
+
+## Decisiones de implementación
+
+- Los permisos y las rutas siguen la tabla de permisos; la página de inicio `/subsedes` admite `subsedes.manage` o `subsede-contributions.view` y sus tarjetas se muestran según el permiso.
+- `months` es `NULL` salvo en «Aporte de mensualidad», donde se guarda ordenado y sin repetir (por ejemplo «2,5»); una CHECK lo valida. Los meses repetidos que lleguen del formulario se normalizan, no se rechazan.
+- El estado reutiliza el enum `ReceiptStatus` (`Emitido` / `Anulado`). La anulación reutiliza `VoidReceiptRequest` (motivo obligatorio, máximo 255).
+- El listado de entregas pagina de 50 en 50 y sus totales (cantidad y monto emitido y anulado) cubren todo lo filtrado; no tiene versión imprimible.
+- En «Ingresos diarios» el filtro de cajero (o la restricción al propio usuario) también se aplica a las entregas por `received_by`. Las entregas anuladas del día son las registradas ese día y anuladas después; no hay lista de «anuladas de días anteriores» para subsedes.
+- En los reportes, `total` es el total general (recibos más entregas); `receiptsTotal` y `subsedeTotal` los separan. En «Ingresos por período» el desglose agrega una línea «Aportes de subsedes» y en «Ingresos por concepto» una fila «Subsedes · Matrícula», «Subsedes · Libros» y «Subsedes · Aporte de mensualidad» (solo las que tienen dinero). El conteo «Pagos» del reporte por concepto incluye las entregas.
+- «Aportes por subsede»: lista las subsedes con al menos una entrega emitida en el año (no las que no tienen entregas), con el nombre copiado en la entrega más reciente, y los meses cubiertos son la unión de los meses de todos sus aportes de mensualidad. Sin año en la URL usa el año por defecto de los reportes.
+- La impresión de ese reporte exige además `reports.export`. El menú «Reportes» no se amplía: quien solo tenga `subsede-contributions.view` entra al reporte desde el módulo Subsedes o por su dirección.
+- La concurrencia se cubre con el bloqueo `FOR UPDATE` de la fila del contador (verificado en prueba) y la restricción única del token; no hay prueba con dos conexiones reales como la de los cobros.

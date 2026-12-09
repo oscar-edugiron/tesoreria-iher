@@ -2062,3 +2062,32 @@ td.celda-botones-envolver {
     color: var(--rojo, #b42318);
     font-weight: 600;
 }
+
+/* --- Subsedes: icono del menú y firmas del comprobante de entrega ---------------- */
+.icono-subsedes {
+    --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18'/%3E%3Cpath d='M5 21V9l7-5 7 5v12'/%3E%3Cpath d='M10 21v-6h4v6'/%3E%3Cpath d='M12 11h.01'/%3E%3C/svg%3E");
+}
+
+.firmas {
+    display: flex;
+    gap: 3rem;
+    margin-top: 4rem;
+}
+
+.firma {
+    flex: 1;
+    padding-top: 0.4rem;
+    border-top: 1px solid #000;
+    text-align: center;
+    break-inside: avoid;
+}
+
+.firma p {
+    margin: 0.2rem 0;
+}
+
+.casillas-meses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+}

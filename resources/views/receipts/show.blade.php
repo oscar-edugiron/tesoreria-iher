@@ -20,6 +20,9 @@
                 @can('receipts.view')
                     <a class="lateral-enlace activo" href="{{ route('receipts.index') }}" aria-current="page"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @canany(['subsedes.manage', 'subsede-contributions.view'])
+                    <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
+                @endcanany
                 @canany(['reports.view', 'reports.income', 'receipts.view'])
                     <a class="lateral-enlace" href="{{ route('reports.index') }}"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
                 @endcanany

@@ -20,6 +20,9 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @canany(['subsedes.manage', 'subsede-contributions.view'])
+                    <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
+                @endcanany
                 @canany(['reports.view', 'reports.income', 'receipts.view'])
                     <a class="lateral-enlace activo" href="{{ route('reports.index') }}" aria-current="page"><span class="icono icono-reportes" aria-hidden="true"></span>Reportes</a>
                 @endcanany
@@ -98,6 +101,11 @@
                         <span class="tarjeta-cifra-detalle">{{ $filters['fromLabel'] }} - {{ $filters['toLabel'] }}</span>
                     </div>
                     <div class="tarjeta-cifra tarjeta-cifra-oscura">
+                        <span class="tarjeta-cifra-numero">{{ \App\Support\Money::format($report['subsedeTotal']) }}</span>
+                        <span class="tarjeta-cifra-etiqueta">Aportes de subsedes</span>
+                        <span class="tarjeta-cifra-detalle">Recibos de estudiantes: {{ \App\Support\Money::format($report['receiptsTotal']) }}</span>
+                    </div>
+                    <div class="tarjeta-cifra tarjeta-cifra-oscura">
                         <span class="tarjeta-cifra-numero">{{ $report['receiptCount'] }}</span>
                         <span class="tarjeta-cifra-etiqueta">Recibos emitidos</span>
                     </div>
@@ -106,7 +114,7 @@
                         <span class="tarjeta-cifra-etiqueta">Líneas de pago</span>
                     </div>
                 </div>
-                @if ($report['receiptCount'] === 0)
+                @if ($report['receiptCount'] === 0 && $report['subsedeCount'] === 0)
                     <section class="panel" aria-label="Sin ingresos">
                         <p class="grafico-vacio">No hay ingresos en este período.</p>
                     </section>
