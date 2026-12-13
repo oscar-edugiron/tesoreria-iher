@@ -698,6 +698,55 @@ input::placeholder {
     padding-left: 3rem;
 }
 
+/* --- Ojito para ver la contraseña (public/js/mostrar-contrasena.js) ------- */
+.campo-contrasena {
+    position: relative;
+}
+
+.campo-contrasena input {
+    padding-right: 3rem;
+}
+
+.campo-contrasena input::-ms-reveal {
+    display: none;
+}
+
+.boton-ojo {
+    position: absolute;
+    top: 50%;
+    right: 0.6rem;
+    display: inline-flex;
+    width: auto;
+    padding: 0.35rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--texto-suave);
+    cursor: pointer;
+    transform: translateY(-50%);
+}
+
+.boton-ojo[hidden] {
+    display: none;
+}
+
+.boton-ojo:hover,
+.boton-ojo:focus-visible {
+    background: rgba(26, 29, 38, 0.06);
+    color: var(--texto);
+}
+
+.boton-ojo .icono {
+    position: static;
+    transform: none;
+    color: inherit;
+    --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+}
+
+.boton-ojo.visible .icono {
+    --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E");
+}
+
 .error {
     color: var(--rojo);
     font-size: 0.9rem;

@@ -134,17 +134,19 @@ class ApplicationShellTest extends TestCase
             ->assertDontSee('class="tarjeta-cifra', false);
     }
 
-    public function test_login_form_keeps_its_fields_and_has_no_scripts(): void
+    public function test_login_form_keeps_its_fields_and_only_loads_the_password_eye_script(): void
     {
-        $this->get('/login')->assertOk()
+        $response = $this->get('/login')->assertOk()
             ->assertSee('name="email"', false)
             ->assertSee('autocomplete="username"', false)
             ->assertSee('name="password"', false)
             ->assertSee('autocomplete="current-password"', false)
             ->assertSee('placeholder="Correo electrónico"', false)
             ->assertSee('placeholder="Contraseña"', false)
-            ->assertSee('IHER · Choluteca')
-            ->assertDontSee('<script', false);
+            ->assertSee('IHER · Choluteca');
+
+        $this->assertSame(1, substr_count($response->getContent(), '<script'));
+        $this->assertStringContainsString('<script src="'.asset('js/mostrar-contrasena.js').'" defer></script>', $response->getContent());
     }
 
     public function test_login_form_keeps_the_typed_email_and_shows_errors_as_alerts(): void

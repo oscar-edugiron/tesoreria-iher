@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Iniciar sesión | Tesorería IHER</title>
     <link rel="stylesheet" href="{{ asset('css/administracion.css') }}">
+    <script src="{{ asset('js/mostrar-contrasena.js') }}" defer></script>
 </head>
 <body>
     <main class="contenedor">
@@ -28,9 +29,10 @@
                 </div>
                 <div class="campo">
                     <label class="solo-lectores" for="password">Contraseña</label>
-                    <div class="campo-icono">
+                    <div class="campo-icono campo-contrasena">
                         <span class="icono icono-candado" aria-hidden="true"></span>
                         <input id="password" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+                        <button class="boton-ojo" type="button" data-campo="password" aria-label="Mostrar contraseña" aria-pressed="false" hidden><span class="icono" aria-hidden="true"></span></button>
                     </div>
                     @error('password')
                         <p class="error" role="alert">{{ $message }}</p>
