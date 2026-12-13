@@ -91,6 +91,24 @@ Solo el Administrador los recibe por ahora.
 | S3 | La forma de pago es efectivo. |
 | S4 | Una entrega cubre un solo concepto; si traen matrícula y aporte, se registran dos entregas. |
 
+## Subsedes institucionales precargadas (13 de diciembre de 2026)
+
+La encargada de tesorería entregó la lista de subsedes oficiales. Para no crearlas a mano, `Database\Seeders\SubsedesSeeder` las registra y `DatabaseSeeder` lo llama, de modo que `php artisan db:seed` (o `php artisan db:seed --class=SubsedesSeeder` solo para ellas) las carga en una instalación nueva junto con los roles y permisos. No usa datos de prueba.
+
+Subsedes (17 nombres únicos, escritos como los entregó la institución): Aguacate de Linaca, Agua Fría, San Ramón, El Triunfo, Las Lajas, El Peñon, Matapalos, Concepción de María, Altamira, San Juan, San Benito Viejo, Orocuina, Cuatro Esquinas, Trapiche, La Joya, El Cedrito, El Tejar.
+
+Reglas:
+
+- Solo se guarda el nombre y quedan activas. Municipio, tesorero y teléfono quedan vacíos: la lista no los trae y no se inventan.
+- Idempotente: si ya existe una subsede con ese nombre (la comparación sigue el cotejamiento de MySQL, sin distinguir mayúsculas ni acentos), no se crea otra ni se modifica la existente, aunque esté desactivada o tenga otros datos.
+- Nunca elimina ni desactiva subsedes que no estén en la lista, ni toca entregas, estudiantes, matrículas, cargos, pagos, recibos ni tarifas.
+- Las subsedes no se relacionan con estudiantes ni matrículas (supuesto S1). Aparecen donde ya se eligen: el formulario de entregas (solo activas), el filtro del listado de entregas y el reporte de aportes por subsede, siempre leídas de la base.
+
+Pendientes de confirmar con tesorería:
+
+- **S5.** «Cuatro Esquinas» aparece dos veces en la lista. Se registra una sola hasta saber si son dos subsedes distintas y cómo distinguirlas.
+- **S6.** «El Peñon» se escribe tal como vino; confirmar si es «El Peñón».
+
 ## Criterios de aceptación
 
 1. Se registra una entrega con todos sus datos y recibe el siguiente número SUB.

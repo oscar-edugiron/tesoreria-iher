@@ -120,11 +120,17 @@ php artisan key:generate
 ### 4. Crear la base de datos
 
 1. En **HeidiSQL** (Laragon) o **phpMyAdmin**, crea una base de datos vacía llamada `tesoreria_iher` con el cotejamiento `utf8mb4_unicode_ci`.
-2. Crea las tablas y carga los roles y permisos:
+2. Crea las tablas y carga los roles, los permisos y las 17 subsedes oficiales del IHER:
 
 ```bash
 php artisan migrate
 php artisan db:seed
+```
+
+`db:seed` no crea usuarios ni datos de prueba, y se puede repetir sin duplicar nada. Para cargar solo las subsedes en una base que ya tiene roles:
+
+```bash
+php artisan db:seed --class=SubsedesSeeder
 ```
 
 ### 5. Crear tu usuario administrador

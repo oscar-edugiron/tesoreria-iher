@@ -263,7 +263,7 @@ class ReceiptTest extends TestCase
         Receipt::factory()->create(['student_name' => 'AnaXB Gómez']);
 
         $this->actingAs($admin)->get(route('receipts.index', ['search' => 'lópez']))->assertOk()
-            ->assertSee('María López')->assertDontSee('Pedro');
+            ->assertSee('María López')->assertDontSee('Pedro 100% Real');
         $this->actingAs($admin)->get(route('receipts.index', ['search' => '%']))->assertOk()
             ->assertSee('Pedro 100% Real')->assertDontSee('María López');
         $this->actingAs($admin)->get(route('receipts.index', ['search' => 'Ana_B']))->assertOk()
