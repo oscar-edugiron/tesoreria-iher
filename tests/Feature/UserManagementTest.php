@@ -122,8 +122,9 @@ class UserManagementTest extends TestCase
 
     public function test_last_active_administrator_cannot_be_deactivated_by_an_authorized_non_admin(): void
     {
+        $this->seed(RolesAndPermissionsSeeder::class);
         $admin = $this->administrator();
-        $operator = User::factory()->create()->assignRole('Cajero');
+        $operator = User::factory()->create();
         $operator->givePermissionTo('users.deactivate');
 
         $this->actingAs($operator)->from('/users')->patch('/users/'.$admin->id.'/deactivate')
@@ -135,7 +136,7 @@ class UserManagementTest extends TestCase
     public function test_user_with_only_create_permission_cannot_edit_or_deactivate_users(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
-        $operator = User::factory()->create()->assignRole('Cajero');
+        $operator = User::factory()->create();
         $operator->givePermissionTo('users.create');
         $target = User::factory()->create()->assignRole('Directora');
 
@@ -157,13 +158,12 @@ class UserManagementTest extends TestCase
         $this->assertTrue($other->fresh()->hasRole('Cajero'));
     }
 
-    public function test_director_and_cashier_cannot_manage_users(): void
+    public function test_users_without_permission_cannot_manage_users(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $target = User::factory()->create()->assignRole('Cajero');
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
             $this->actingAs($user)->get('/users')->assertForbidden();
             $this->actingAs($user)->get('/users/create')->assertForbidden();
             $this->actingAs($user)->get('/users/'.$target->id.'/edit')->assertForbidden();

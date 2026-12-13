@@ -546,8 +546,8 @@ class PrematriculaTest extends TestCase
         $proposal = $this->proposal($this->tenth);
         $payload = ['confirm' => '1', 'enrolled_on' => now()->toDateString()];
         $users = [
-            User::factory()->create()->assignRole('Directora'),
-            User::factory()->create()->assignRole('Cajero'),
+            User::factory()->create(),
+            $this->userWith(['dashboard.view']),
             $this->userWith(['enrollment-transition.prepare', 'academic-results.manage']),
         ];
 

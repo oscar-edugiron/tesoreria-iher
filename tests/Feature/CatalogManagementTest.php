@@ -105,13 +105,12 @@ class CatalogManagementTest extends TestCase
     }
 
     #[DataProvider('catalogModels')]
-    public function test_director_and_cashier_get_forbidden_on_every_route(string $catalog, string $model): void
+    public function test_users_without_permission_get_forbidden_on_every_route(string $catalog, string $model): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $item = $model::factory()->create();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
             $this->actingAs($user)->get('/catalogs')->assertForbidden();
 
             foreach ($this->protectedRoutes($catalog, $item->id) as [$method, $uri]) {
@@ -187,7 +186,7 @@ class CatalogManagementTest extends TestCase
     public function test_dashboard_shows_the_academic_organization_link_only_with_permission(): void
     {
         $admin = $this->administrator();
-        $cashier = User::factory()->create()->assignRole('Cajero');
+        $cashier = User::factory()->create()->givePermissionTo('dashboard.view');
 
         $this->actingAs($admin)->get('/panel')->assertSee('Organización académica')->assertSee(route('catalogs.home'), false);
         $this->actingAs($cashier)->get('/panel')->assertOk()->assertDontSee('Organización académica')->assertDontSee(route('catalogs.home'), false);

@@ -9,7 +9,7 @@ Que la página de inicio (`/panel`) muestre de un vistazo el estado de la tesore
 Quedan fuera de esta entrega:
 
 - Cierre de caja y reportes exportables o imprimibles (Fase 6).
-- Permisos de Cajero y Directora: hoy solo tienen `dashboard.view`.
+- Permisos de Cajero y Directora: desde el 13 de diciembre de 2026 tienen todos los permisos, igual que el Administrador (spec 02).
 - Gastos, asistencia y cualquier dato que el sistema no registra.
 
 ## Principios

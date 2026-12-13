@@ -96,8 +96,7 @@ class EnrollmentManagementTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $enrollment = Enrollment::factory()->create();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
 
             foreach ($this->everyRoute($enrollment->student, $enrollment) as [$method, $url]) {
                 $this->actingAs($user)->{$method}($url, $this->validData())->assertForbidden();

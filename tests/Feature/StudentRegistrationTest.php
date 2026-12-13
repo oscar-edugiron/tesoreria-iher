@@ -60,8 +60,7 @@ class StudentRegistrationTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $student = Student::factory()->create();
 
-        foreach (['Cajero', 'Directora'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
 
             $this->actingAs($user)->get('/students/create')->assertForbidden();
             $this->actingAs($user)->post('/students', $this->validData())->assertForbidden();

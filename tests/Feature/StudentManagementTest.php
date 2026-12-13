@@ -51,8 +51,7 @@ class StudentManagementTest extends TestCase
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        foreach (['Cajero', 'Directora'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
             $this->actingAs($user)->get('/students')->assertForbidden();
         }
     }
@@ -196,7 +195,7 @@ class StudentManagementTest extends TestCase
     public function test_dashboard_shows_students_link_only_with_permission(): void
     {
         $admin = $this->administrator();
-        $cashier = User::factory()->create()->assignRole('Cajero');
+        $cashier = User::factory()->create()->givePermissionTo('dashboard.view');
 
         $this->actingAs($admin)->get('/panel')->assertSee(route('students.index'), false);
         $this->actingAs($cashier)->get('/panel')->assertOk()->assertDontSee(route('students.index'), false);

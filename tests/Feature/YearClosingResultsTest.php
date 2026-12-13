@@ -188,8 +188,8 @@ class YearClosingResultsTest extends TestCase
         }
 
         foreach ($routes as [$method, $uri]) {
-            foreach (['Directora', 'Cajero'] as $role) {
-                $this->actingAs(User::factory()->create()->assignRole($role))->{$method}($uri)->assertForbidden();
+            foreach ([User::factory()->create(), $this->userWith(['dashboard.view'])] as $user) {
+                $this->actingAs($user)->{$method}($uri)->assertForbidden();
             }
 
             $this->actingAs($this->userWith(['catalogs.manage', 'enrollments.update']))->{$method}($uri)->assertForbidden();
@@ -198,15 +198,15 @@ class YearClosingResultsTest extends TestCase
         $this->actingAs($this->userWith(['academic-results.manage']))->get('/cierre-de-ano')->assertOk();
     }
 
-    public function test_the_new_permissions_belong_only_to_the_administrator(): void
+    public function test_the_new_permissions_belong_to_every_role(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $admin = User::factory()->create()->assignRole('Administrador');
 
         foreach (['academic-results.manage', 'enrollment-transition.prepare', 'enrollment-transition.confirm'] as $permission) {
             $this->assertTrue($admin->can($permission));
-            $this->assertFalse(User::factory()->create()->assignRole('Directora')->can($permission));
-            $this->assertFalse(User::factory()->create()->assignRole('Cajero')->can($permission));
+            $this->assertTrue(User::factory()->create()->assignRole('Directora')->can($permission));
+            $this->assertTrue(User::factory()->create()->assignRole('Cajero')->can($permission));
         }
     }
 
@@ -216,8 +216,8 @@ class YearClosingResultsTest extends TestCase
         $this->actingAs($admin)->get('/panel')->assertSee('Cierre de año')->assertSee(route('year-closing.index'), false);
         $this->actingAs($admin)->get('/catalogs')->assertSee('Cierre de año');
 
-        $director = User::factory()->create()->assignRole('Directora');
-        $this->actingAs($director)->get('/panel')->assertOk()->assertDontSee('Cierre de año');
+        $viewer = $this->userWith(['dashboard.view']);
+        $this->actingAs($viewer)->get('/panel')->assertOk()->assertDontSee('Cierre de año');
     }
 
     public function test_only_one_menu_link_is_active_on_each_new_page_and_there_is_no_script(): void

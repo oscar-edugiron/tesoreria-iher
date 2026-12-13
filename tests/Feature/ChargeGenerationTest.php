@@ -38,13 +38,12 @@ class ChargeGenerationTest extends TestCase
         $this->assertSame(0, Charge::count());
     }
 
-    public function test_director_and_cashier_get_forbidden(): void
+    public function test_users_without_permission_get_forbidden(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $s = $this->billingScenario();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
 
             foreach ($this->routes($s['enrollment']->id) as [$method, $uri]) {
                 $this->actingAs($user)->{$method}($uri)->assertForbidden();

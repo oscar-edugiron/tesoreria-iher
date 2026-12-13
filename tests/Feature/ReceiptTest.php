@@ -25,13 +25,12 @@ class ReceiptTest extends TestCase
         $this->get("/receipts/{$receipt->id}")->assertRedirect('/login');
     }
 
-    public function test_director_and_cashier_get_forbidden(): void
+    public function test_users_without_permission_get_forbidden(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $receipt = Receipt::factory()->create();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
 
             $this->actingAs($user)->get(route('receipts.index'))->assertForbidden();
             $this->actingAs($user)->get(route('receipts.show', $receipt))->assertForbidden();

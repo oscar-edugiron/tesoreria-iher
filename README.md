@@ -54,7 +54,7 @@ El IHER atiende a unos 2,600 estudiantes. Hasta ahora, los pagos de matrícula, 
 
 | Módulo | Qué permite |
 |---|---|
-| 🔐 **Acceso** | Inicio de sesión, roles (Administrador, Directora, Cajero) y permisos |
+| 🔐 **Acceso** | Inicio de sesión, roles (Administrador, Directora, Cajero; los tres con acceso a todos los módulos) y permisos |
 | 👥 **Usuarios** | Crear, editar y desactivar cuentas del personal |
 | 🧑‍🎓 **Estudiantes** | Registro con DNI, búsqueda, filtros y detección de posibles duplicados |
 | 🏫 **Organización académica** | Años, grados, carreras, jornadas y secciones |
@@ -228,7 +228,7 @@ El proyecto se desarrolla con dos metodologías:
 | 05 | [Facturación y pagos](docs/specs/05-facturacion-pagos.md) |
 | 06 | [Panel de tesorería](docs/specs/06-panel-tesoreria.md) |
 
-**Próximamente:** reportes y cierre de caja, y permisos para los roles Directora y Cajero.
+**Próximamente:** reportes y cierre de caja.
 
 ---
 

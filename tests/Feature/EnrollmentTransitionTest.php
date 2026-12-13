@@ -995,8 +995,8 @@ class EnrollmentTransitionTest extends TestCase
         }
 
         foreach ($routes as [$method, $uri, $needed]) {
-            foreach (['Directora', 'Cajero'] as $role) {
-                $this->actingAs(User::factory()->create()->assignRole($role))->{$method}($uri)->assertForbidden();
+            foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
+                $this->actingAs($user)->{$method}($uri)->assertForbidden();
             }
 
             $this->actingAs($this->userWith(array_values(array_diff($all, $needed))))->{$method}($uri)->assertForbidden();
@@ -1012,7 +1012,7 @@ class EnrollmentTransitionTest extends TestCase
 
         $this->get($uri)->assertRedirect('/login');
         $this->actingAs($this->userWith(['academic-results.manage']))->get($uri)->assertForbidden();
-        $this->actingAs(User::factory()->create()->assignRole('Directora'))->get($uri)->assertForbidden();
+        $this->actingAs(User::factory()->create())->get($uri)->assertForbidden();
         $this->actingAs($this->userWith(['enrollment-transition.prepare']))->get($uri)->assertOk();
         $this->actingAs($this->userWith(['enrollment-transition.confirm']))->get($uri)->assertOk();
     }

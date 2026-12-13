@@ -27,13 +27,13 @@ class StudentAccountTest extends TestCase
         $this->get("/students/{$student->id}/account")->assertRedirect('/login');
     }
 
-    public function test_director_and_cashier_get_forbidden(): void
+    public function test_users_without_permission_get_forbidden(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $student = Student::factory()->create();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $this->actingAs(User::factory()->create()->assignRole($role))
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
+            $this->actingAs($user)
                 ->get(route('students.account', $student))->assertForbidden();
         }
     }

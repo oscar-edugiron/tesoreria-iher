@@ -27,13 +27,12 @@ class ReceiptVoidTest extends TestCase
         $this->assertFalse($receipt->fresh()->isVoided());
     }
 
-    public function test_director_and_cashier_get_forbidden(): void
+    public function test_users_without_permission_get_forbidden(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $receipt = Receipt::factory()->create();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
 
             $this->actingAs($user)->get(route('receipts.void.form', $receipt))->assertForbidden();
             $this->actingAs($user)->patch(route('receipts.void', $receipt), ['void_reason' => 'x'])->assertForbidden();

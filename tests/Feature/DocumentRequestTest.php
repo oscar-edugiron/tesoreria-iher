@@ -89,14 +89,14 @@ class DocumentRequestTest extends TestCase
         $this->post(route('document-requests.store'), [])->assertRedirect('/login');
     }
 
-    public function test_every_action_is_forbidden_without_its_permission_also_for_director_and_cashier(): void
+    public function test_every_action_is_forbidden_without_its_permission(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $concept = $this->certificate();
         $request = DocumentRequest::factory()->create();
         $users = [
-            User::factory()->create()->assignRole('Directora'),
-            User::factory()->create()->assignRole('Cajero'),
+            User::factory()->create(),
+            $this->userWith(['dashboard.view']),
             $this->userWith(['receipts.view', 'students.view', 'sales.create']),
         ];
 
@@ -133,14 +133,14 @@ class DocumentRequestTest extends TestCase
         $this->actingAs($verifier)->get(route('document-requests.index'))->assertForbidden();
     }
 
-    public function test_only_the_administrator_role_receives_the_document_request_permissions(): void
+    public function test_every_role_receives_the_document_request_permissions(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
         foreach (['document-requests.view', 'document-requests.create', 'document-requests.verify'] as $permission) {
             $this->assertTrue(User::factory()->create()->assignRole('Administrador')->can($permission));
-            $this->assertFalse(User::factory()->create()->assignRole('Directora')->can($permission));
-            $this->assertFalse(User::factory()->create()->assignRole('Cajero')->can($permission));
+            $this->assertTrue(User::factory()->create()->assignRole('Directora')->can($permission));
+            $this->assertTrue(User::factory()->create()->assignRole('Cajero')->can($permission));
         }
     }
 

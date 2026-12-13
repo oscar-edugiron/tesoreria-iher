@@ -23,8 +23,8 @@ class RolesAndPermissionsSeeder extends Seeder
         }
 
         Role::findOrCreate('Administrador', 'web')->givePermissionTo($permissions);
-        Role::findOrCreate('Directora', 'web')->givePermissionTo('dashboard.view');
-        Role::findOrCreate('Cajero', 'web')->givePermissionTo('dashboard.view');
+        Role::findOrCreate('Directora', 'web')->givePermissionTo($permissions);
+        Role::findOrCreate('Cajero', 'web')->givePermissionTo($permissions);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

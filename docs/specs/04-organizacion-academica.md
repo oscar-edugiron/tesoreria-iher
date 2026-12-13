@@ -66,6 +66,8 @@ Relaciones: un estudiante tiene muchas matrículas; cada matrícula pertenece a 
 
 ## Roles y permisos propuestos
 
+> Desde el 13 de diciembre de 2026 los tres roles tienen todos los permisos (spec 02); la tabla refleja la decisión original.
+
 | Permiso | Para qué | Administrador | Directora | Cajero |
 |---|---|---|---|---|
 | `catalogs.manage` | Crear, editar y desactivar catálogos | sí | pendiente (Q5) | no |

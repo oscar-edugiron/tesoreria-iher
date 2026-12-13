@@ -176,7 +176,7 @@ Configurar `public_price` exige el permiso actual de conceptos de cobro, y anula
 8. Solo se enlaza como respaldo una matrícula del mismo estudiante.
 9. Anular una venta anula sus cargos; anular el recibo de una certificación deja su cargo pendiente.
 10. Los reportes diario, de período y de concepto, y el panel, incluyen ventas y certificaciones; los saldos pendientes y la matriz por grado no muestran cargos sin estudiante.
-11. Sin el permiso correspondiente, cada acción responde 403, también para Directora y Cajero.
+11. Sin el permiso correspondiente, cada acción responde 403. Desde el 13 dic 2026 los tres roles tienen todos los permisos (spec 02).
 12. Una certificación no aparece ni se puede vender en ventas; un producto no aparece ni se acepta en certificaciones (ajuste 1).
 13. El formulario de conceptos exige «Se cobra en» con precio y lo rechaza sin precio (ajuste 1).
 14. La venta muestra una fila; «Agregar otro producto» agrega una conservando lo elegido, hasta 10, sin registrar nada y solo con `sales.create` (ajuste 2).

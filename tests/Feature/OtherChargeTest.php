@@ -35,14 +35,13 @@ class OtherChargeTest extends TestCase
         $this->post("/students/{$student->id}/charges")->assertRedirect('/login');
     }
 
-    public function test_director_and_cashier_get_forbidden(): void
+    public function test_users_without_permission_get_forbidden(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $student = Student::factory()->create();
         $concept = ChargeConcept::factory()->other()->create();
 
-        foreach (['Directora', 'Cajero'] as $role) {
-            $user = User::factory()->create()->assignRole($role);
+        foreach ([User::factory()->create(), User::factory()->create()->givePermissionTo('dashboard.view')] as $user) {
 
             $this->actingAs($user)->get(route('students.charges.create', $student))->assertForbidden();
             $this->actingAs($user)->post(route('students.charges.store', $student), $this->payload($concept))->assertForbidden();

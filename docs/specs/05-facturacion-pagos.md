@@ -133,6 +133,8 @@ Todas las referencias usan «restringir al borrar».
 
 ## Roles y permisos propuestos
 
+> Desde el 13 de diciembre de 2026 los tres roles tienen todos los permisos (spec 02); la tabla refleja la decisión original.
+
 | Permiso | Para qué | Administrador | Directora | Cajero |
 |---|---|---|---|---|
 | `fees.manage` | Conceptos y tarifas | sí | pendiente (R11) | no |

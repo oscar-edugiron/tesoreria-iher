@@ -13,7 +13,7 @@ class UserAccessTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_initial_roles_and_permissions_are_idempotent_and_limited(): void
+    public function test_initial_roles_and_permissions_are_idempotent_and_every_role_has_all_permissions(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
@@ -24,32 +24,30 @@ class UserAccessTest extends TestCase
         $director = User::factory()->create()->assignRole('Directora');
         $cashier = User::factory()->create()->assignRole('Cajero');
 
-        foreach (['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'students.view', 'students.create', 'students.update', 'catalogs.manage', 'enrollments.view', 'enrollments.create', 'enrollments.update', 'fees.manage', 'charges.view', 'charges.create', 'charges.void', 'payments.create', 'receipts.view', 'receipts.void', 'reports.view', 'reports.income', 'reports.export', 'reports.filter-cashier', 'academic-results.manage', 'enrollment-transition.prepare', 'enrollment-transition.confirm', 'subsedes.manage', 'subsede-contributions.view', 'subsede-contributions.create', 'subsede-contributions.void', 'sales.create', 'document-requests.view', 'document-requests.create', 'document-requests.verify'] as $permission) {
-            $this->assertTrue($admin->can($permission));
+        $permissions = ['dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'students.view', 'students.create', 'students.update', 'catalogs.manage', 'enrollments.view', 'enrollments.create', 'enrollments.update', 'fees.manage', 'charges.view', 'charges.create', 'charges.void', 'payments.create', 'receipts.view', 'receipts.void', 'reports.view', 'reports.income', 'reports.export', 'reports.filter-cashier', 'academic-results.manage', 'enrollment-transition.prepare', 'enrollment-transition.confirm', 'subsedes.manage', 'subsede-contributions.view', 'subsede-contributions.create', 'subsede-contributions.void', 'sales.create', 'document-requests.view', 'document-requests.create', 'document-requests.verify'];
+
+        $this->assertCount(34, $permissions);
+
+        foreach ($permissions as $permission) {
+            $this->assertTrue($admin->can($permission), $permission);
         }
 
         foreach ([$director, $cashier] as $user) {
-            $this->assertTrue($user->can('dashboard.view'));
-            $this->assertFalse($user->can('users.view'));
-            $this->assertFalse($user->can('users.create'));
-            $this->assertFalse($user->can('users.update'));
-            $this->assertFalse($user->can('users.deactivate'));
-            $this->assertFalse($user->can('students.view'));
-            $this->assertFalse($user->can('students.create'));
-            $this->assertFalse($user->can('students.update'));
-            $this->assertFalse($user->can('catalogs.manage'));
-            $this->assertFalse($user->can('enrollments.view'));
-            $this->assertFalse($user->can('enrollments.create'));
-            $this->assertFalse($user->can('enrollments.update'));
-            $this->assertFalse($user->can('fees.manage'));
-            $this->assertFalse($user->can('charges.view'));
-            $this->assertFalse($user->can('charges.create'));
-            $this->assertFalse($user->can('charges.void'));
-            $this->assertFalse($user->can('payments.create'));
-            $this->assertFalse($user->can('receipts.view'));
-            $this->assertFalse($user->can('receipts.void'));
-            foreach (['reports.view', 'reports.income', 'reports.export', 'reports.filter-cashier', 'academic-results.manage', 'enrollment-transition.prepare', 'enrollment-transition.confirm'] as $reportPermission) {
-                $this->assertFalse($user->can($reportPermission));
+            foreach ($permissions as $permission) {
+                $this->assertTrue($user->can($permission), $permission);
+            }
+        }
+    }
+
+    public function test_director_and_cashier_can_enter_the_main_modules(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        foreach (['Directora', 'Cajero'] as $role) {
+            $user = User::factory()->create()->assignRole($role);
+
+            foreach (['/panel', '/students', '/users', '/receipts', '/reportes', '/reportes/ingresos-diarios'] as $uri) {
+                $this->actingAs($user)->get($uri)->assertOk();
             }
         }
     }

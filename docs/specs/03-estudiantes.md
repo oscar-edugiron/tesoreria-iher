@@ -11,7 +11,7 @@ Por decisión del responsable del proyecto, la implementación avanza sin espera
 | P1 | Solo nombres y apellidos son obligatorios. Fecha de nacimiento, teléfono y dirección son opcionales. No hay datos de encargado. | Volver obligatorio un campo o añadir columnas con una migración nueva. |
 | P2 | El DNI es opcional y único cuando existe. No hay código interno de estudiante. | Añadir el código o volver obligatorio el DNI. |
 | P3 | Un posible duplicado (mismos nombres, apellidos y fecha de nacimiento) solo genera una advertencia que exige confirmación explícita; no bloquea. | Cambiar la regla en el Form Request. |
-| P4 | Solo el Administrador recibe `students.view`, `students.create` y `students.update`. Directora y Cajero no reciben ninguno. | Asignar permisos en `RolesAndPermissionsSeeder`. |
+| P4 | **Decidida el 13 dic 2026:** Administrador, Directora y Cajero reciben todos los permisos (spec 02). | Asignar permisos en `RolesAndPermissionsSeeder`. |
 | P5 | Todos los datos pueden corregirse con `students.update`. No se registra quién hizo cada corrección. | Añadir `created_by` / `updated_by` o una bitácora. |
 
 ## Objetivo y alcance
@@ -53,6 +53,8 @@ Tabla `students`. **Propuesta preliminar, no aprobada.**
 Campos que podrían añadirse según P1, P2 y P5: datos de un encargado o tutor, correo electrónico, sexo, lugar de residencia, un código interno de estudiante, y `created_by` / `updated_by` para saber qué usuario registró o corrigió la ficha.
 
 ## Roles y permisos propuestos
+
+> Desde el 13 de diciembre de 2026 los tres roles tienen todos los permisos (spec 02); la tabla refleja la decisión original.
 
 | Permiso | Administrador | Directora | Cajero |
 |---|---|---|---|

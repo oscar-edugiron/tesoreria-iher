@@ -7,7 +7,7 @@ Administrar cuentas del personal y restringir las operaciones mediante Spatie La
 ## Roles y permisos
 
 - Administrador: `dashboard.view`, `users.view`, `users.create`, `users.update` y `users.deactivate`.
-- Directora y Cajero: `dashboard.view`; ningún permiso `users.*` por defecto.
+- Directora y Cajero: todos los permisos del sistema, igual que el Administrador, incluida la gestión de usuarios (decisión institucional del 13 de diciembre de 2026).
 - Cada cuenta creada o editada tiene exactamente un rol. Los permisos se comprueban en el servidor.
 - Las cuentas existentes conservan su estado activo al migrar, pero no reciben roles automáticamente.
 
@@ -33,6 +33,6 @@ Administrar cuentas del personal y restringir las operaciones mediante Spatie La
 
 ## Decisiones pendientes
 
-- Definir los permisos institucionales adicionales de Directora y Cajero.
+- Decidido el 13 de diciembre de 2026: Directora y Cajero tienen acceso a todos los módulos, igual que el Administrador.
 - Especificar reactivación de cuentas y recuperación o cambio de contraseñas.
 - Confirmar con la institución si se requiere una política de contraseña más estricta que el mínimo técnico inicial.

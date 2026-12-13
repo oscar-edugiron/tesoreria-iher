@@ -74,8 +74,8 @@ class PublicSaleTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $concept = $this->shirt();
         $users = [
-            User::factory()->create()->assignRole('Directora'),
-            User::factory()->create()->assignRole('Cajero'),
+            User::factory()->create(),
+            $this->userWith(['dashboard.view']),
             $this->userWith(['payments.create', 'receipts.view', 'fees.manage']),
         ];
 
@@ -87,13 +87,13 @@ class PublicSaleTest extends TestCase
         $this->nothingWasCreated();
     }
 
-    public function test_only_the_administrator_role_receives_the_sales_permission(): void
+    public function test_every_role_receives_the_sales_permission(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertTrue(User::factory()->create()->assignRole('Administrador')->can('sales.create'));
-        $this->assertFalse(User::factory()->create()->assignRole('Directora')->can('sales.create'));
-        $this->assertFalse(User::factory()->create()->assignRole('Cajero')->can('sales.create'));
+        $this->assertTrue(User::factory()->create()->assignRole('Directora')->can('sales.create'));
+        $this->assertTrue(User::factory()->create()->assignRole('Cajero')->can('sales.create'));
     }
 
     public function test_the_sale_form_lists_only_sellable_concepts_with_their_unit_price(): void
@@ -867,7 +867,7 @@ class PublicSaleTest extends TestCase
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        foreach ([User::factory()->create()->assignRole('Directora'), User::factory()->create()->assignRole('Cajero'), $this->userWith(['receipts.view'])] as $user) {
+        foreach ([User::factory()->create(), $this->userWith(['dashboard.view']), $this->userWith(['receipts.view'])] as $user) {
             $this->actingAs($user)->post(route('public-sales.add-line'), ['lines' => []])->assertForbidden();
         }
     }
