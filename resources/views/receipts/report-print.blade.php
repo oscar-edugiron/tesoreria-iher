@@ -33,7 +33,7 @@
             <p>No se encontraron recibos.</p>
         @else
             <table class="tabla-reporte">
-                <thead><tr><th>Número</th><th>Fecha</th><th>Estudiante</th><th>Forma de pago</th><th>Cajero</th><th>Estado</th><th class="monto">Total</th></tr></thead>
+                <thead><tr><th>Número</th><th>Fecha</th><th>Estudiante o cliente</th><th>Forma de pago</th><th>Cajero</th><th>Estado</th><th class="monto">Total</th></tr></thead>
                 <tbody>
                     @foreach ($receipts as $receipt)
                         <tr>

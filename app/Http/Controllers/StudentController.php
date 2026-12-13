@@ -126,7 +126,11 @@ class StudentController extends Controller
             ->pluck('id')
             ->all();
 
-        return view('students.show', ['student' => $student, 'enrollments' => $enrollments, 'graduateIds' => $graduateIds]);
+        $documentRequests = $request->user()->can('document-requests.view')
+            ? $student->documentRequests()->with(['chargeConcept', 'receipt'])->orderByDesc('created_at')->orderByDesc('id')->get()
+            : collect();
+
+        return view('students.show', ['student' => $student, 'enrollments' => $enrollments, 'graduateIds' => $graduateIds, 'documentRequests' => $documentRequests]);
     }
 
     public function edit(Student $student): View

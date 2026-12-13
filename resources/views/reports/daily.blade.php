@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -113,7 +119,7 @@
                     <div class="tarjeta-cifra tarjeta-cifra-oscura">
                         <span class="tarjeta-cifra-numero">{{ \App\Support\Money::format($report['subsedeTotal']) }}</span>
                         <span class="tarjeta-cifra-etiqueta">Aportes de subsedes</span>
-                        <span class="tarjeta-cifra-detalle">Recibos de estudiantes: {{ \App\Support\Money::format($report['receiptsTotal']) }}</span>
+                        <span class="tarjeta-cifra-detalle">Recibos: {{ \App\Support\Money::format($report['receiptsTotal']) }}</span>
                     </div>
                     <div class="tarjeta-cifra tarjeta-cifra-oscura">
                         <span class="tarjeta-cifra-numero">{{ $report['count'] }}</span>
@@ -127,7 +133,7 @@
                     @else
                         <div class="tabla-contenedor">
                             <table class="tabla-reporte">
-                                <thead><tr><th>Recibo</th><th>Hora</th><th>Estudiante</th><th>Conceptos pagados</th><th>Forma de pago</th><th>Cajero</th><th class="monto">Total</th></tr></thead>
+                                <thead><tr><th>Recibo</th><th>Hora</th><th>Estudiante o cliente</th><th>Conceptos pagados</th><th>Forma de pago</th><th>Cajero</th><th class="monto">Total</th></tr></thead>
                                 <tbody>
                                     @foreach ($report['receipts'] as $receipt)
                                         <tr>
@@ -229,7 +235,7 @@
                     @else
                         <div class="tabla-contenedor">
                             <table class="tabla-reporte">
-                                <thead><tr><th>Recibo</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Fecha de anulación</th><th>Motivo</th></tr></thead>
+                                <thead><tr><th>Recibo</th><th>Estudiante o cliente</th><th class="monto">Total</th><th>Anulado por</th><th>Fecha de anulación</th><th>Motivo</th></tr></thead>
                                 <tbody>
                                     @foreach ($report['voided'] as $receipt)
                                         <tr>
@@ -254,7 +260,7 @@
                     @else
                         <div class="tabla-contenedor">
                             <table class="tabla-reporte">
-                                <thead><tr><th>Recibo</th><th>Fecha de emisión</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Motivo</th></tr></thead>
+                                <thead><tr><th>Recibo</th><th>Fecha de emisión</th><th>Estudiante o cliente</th><th class="monto">Total</th><th>Anulado por</th><th>Motivo</th></tr></thead>
                                 <tbody>
                                     @foreach ($report['voidedEarlier'] as $receipt)
                                         <tr>

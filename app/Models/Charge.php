@@ -20,7 +20,7 @@ use LogicException;
  * registrado por error se anula (los campos de anulación no son asignables en
  * masa; solo el flujo de anulación los escribe).
  */
-#[Fillable(['student_id', 'enrollment_id', 'charge_concept_id', 'month', 'description', 'amount', 'created_by', 'submission_token'])]
+#[Fillable(['student_id', 'enrollment_id', 'charge_concept_id', 'month', 'description', 'amount', 'quantity', 'unit_price', 'created_by', 'submission_token'])]
 class Charge extends Model
 {
     /** @use HasFactory<ChargeFactory> */
@@ -81,12 +81,20 @@ class Charge extends Model
      */
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'voided_at' => 'datetime'];
+        return ['amount' => 'decimal:2', 'unit_price' => 'decimal:2', 'voided_at' => 'datetime'];
     }
 
     public function isVoided(): bool
     {
         return $this->voided_at !== null;
+    }
+
+    /**
+     * Cargo de una venta a consumidor final: no tiene estudiante.
+     */
+    public function isFinalConsumer(): bool
+    {
+        return $this->student_id === null;
     }
 
     /**
@@ -193,6 +201,8 @@ class Charge extends Model
     }
 
     /**
+     * Nulo en las ventas a consumidor final.
+     *
      * @return BelongsTo<Student, $this>
      */
     public function student(): BelongsTo

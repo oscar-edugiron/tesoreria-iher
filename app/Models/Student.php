@@ -52,6 +52,14 @@ class Student extends Model
     }
 
     /**
+     * @return HasMany<DocumentRequest, $this>
+     */
+    public function documentRequests(): HasMany
+    {
+        return $this->hasMany(DocumentRequest::class);
+    }
+
+    /**
      * Keep only the digits of a written DNI (for example "0601-1990-01234").
      */
     public static function normalizeDni(string $dni): string

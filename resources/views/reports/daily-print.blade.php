@@ -19,13 +19,13 @@
         <h1>Ingresos diarios</h1>
         <p class="reporte-filtros">Fecha: {{ $filters['dateLabel'] }} · Cajero: {{ $filters['cashierName'] ?? 'Todos' }}</p>
         <p><strong>Total cobrado: {{ \App\Support\Money::format($report['total']) }}</strong> · Recibos válidos: {{ $report['count'] }}</p>
-        <p>Recibos de estudiantes: {{ \App\Support\Money::format($report['receiptsTotal']) }} · Aportes de subsedes: {{ \App\Support\Money::format($report['subsedeTotal']) }}</p>
+        <p>Recibos: {{ \App\Support\Money::format($report['receiptsTotal']) }} · Aportes de subsedes: {{ \App\Support\Money::format($report['subsedeTotal']) }}</p>
         <h2 class="reporte-subtitulo">Recibos emitidos</h2>
         @if ($report['receipts'] === [])
             <p>No hay recibos en esta fecha.</p>
         @else
             <table class="tabla-reporte">
-                <thead><tr><th>Recibo</th><th>Hora</th><th>Estudiante</th><th>Conceptos pagados</th><th>Forma de pago</th><th>Cajero</th><th class="monto">Total</th></tr></thead>
+                <thead><tr><th>Recibo</th><th>Hora</th><th>Estudiante o cliente</th><th>Conceptos pagados</th><th>Forma de pago</th><th>Cajero</th><th class="monto">Total</th></tr></thead>
                 <tbody>
                     @foreach ($report['receipts'] as $receipt)
                         <tr>
@@ -113,7 +113,7 @@
             <p>No hay recibos anulados de esta fecha.</p>
         @else
             <table class="tabla-reporte">
-                <thead><tr><th>Recibo</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Fecha de anulación</th><th>Motivo</th></tr></thead>
+                <thead><tr><th>Recibo</th><th>Estudiante o cliente</th><th class="monto">Total</th><th>Anulado por</th><th>Fecha de anulación</th><th>Motivo</th></tr></thead>
                 <tbody>
                     @foreach ($report['voided'] as $receipt)
                         <tr>
@@ -134,7 +134,7 @@
             <p>No hay recibos de días anteriores anulados en esta fecha.</p>
         @else
             <table class="tabla-reporte">
-                <thead><tr><th>Recibo</th><th>Fecha de emisión</th><th>Estudiante</th><th class="monto">Total</th><th>Anulado por</th><th>Motivo</th></tr></thead>
+                <thead><tr><th>Recibo</th><th>Fecha de emisión</th><th>Estudiante o cliente</th><th class="monto">Total</th><th>Anulado por</th><th>Motivo</th></tr></thead>
                 <tbody>
                     @foreach ($report['voidedEarlier'] as $receipt)
                         <tr>

@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -78,6 +84,9 @@
                         @method('PUT')
                         <p>Tipo: {{ $chargeConcept->kind->value }} (no se puede cambiar)</p>
                         <div class="campo"><label for="name">Nombre</label><input id="name" name="name" type="text" maxlength="100" value="{{ old('name', $chargeConcept->name) }}" required></div>
+                        @if ($chargeConcept->kind === \App\Enums\ChargeConceptKind::Other)
+                            <div class="campo"><label for="public_price">Precio de venta al público (déjelo vacío para quitarlo)</label><input id="public_price" name="public_price" type="text" inputmode="decimal" value="{{ old('public_price', $chargeConcept->public_price) }}"></div>
+                        @endif
                         <div class="acciones">
                             <button class="boton boton-principal" type="submit">Guardar cambios</button>
                             <a class="boton boton-secundario" href="{{ route('charge-concepts.index') }}">Cancelar</a>

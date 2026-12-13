@@ -47,6 +47,8 @@ Restricción: un cierre vigente por cajero y fecha.
 
 Permisos tentativos: `cash-closings.view`, `cash-closings.create`, `cash-closings.approve`, `cash-closings.void`.
 
+> **Ventas y certificaciones (spec 12).** Las ventas a consumidor final y los cobros de certificaciones son recibos normales (`receipts`, recibos sin estudiante en el caso de consumidor final). Al sumar los recibos emitidos del día, el cierre las incluye sin tratamiento aparte.
+
 ## Decisiones pendientes
 
 | N.º | Pregunta | Recomendación del equipo de desarrollo |

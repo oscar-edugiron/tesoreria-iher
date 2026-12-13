@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\ReceiptStatus;
 use App\Http\Requests\ReceiptListRequest;
 use App\Http\Requests\VoidReceiptRequest;
+use App\Models\Charge;
+use App\Models\Payment;
 use App\Models\Receipt;
 use App\Models\User;
 use App\Services\FinancialReports;
@@ -95,13 +97,28 @@ class ReceiptController extends Controller
                     ->redirectTo(route('receipts.show', $receipt));
             }
 
+            $voidedAt = now();
+
             $locked->forceFill([
                 'status' => ReceiptStatus::Voided,
-                'voided_at' => now(),
+                'voided_at' => $voidedAt,
                 'voided_by' => $request->user()->getKey(),
                 'voided_by_name' => $request->user()->name,
                 'void_reason' => $request->validated('void_reason'),
             ])->save();
+
+            // Una venta a consumidor final no deja deudas sin dueño: sus
+            // cargos se anulan con el mismo motivo, fecha y autor.
+            if ($locked->isFinalConsumer()) {
+                $chargeIds = Payment::query()->where('receipt_id', $locked->getKey())->pluck('charge_id');
+
+                Charge::query()->whereIn('id', $chargeIds)->whereNull('voided_at')->orderBy('id')->lockForUpdate()->get()
+                    ->each(fn (Charge $charge) => $charge->forceFill([
+                        'voided_at' => $voidedAt,
+                        'voided_by' => $request->user()->getKey(),
+                        'void_reason' => $request->validated('void_reason'),
+                    ])->save());
+            }
         }, 3);
 
         return redirect()->route('receipts.show', $receipt)->with('status', 'Recibo anulado correctamente.');

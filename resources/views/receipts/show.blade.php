@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace activo" href="{{ route('receipts.index') }}" aria-current="page"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -63,9 +69,11 @@
             <main class="contenido">
                 <nav class="acciones no-imprimir" aria-label="Navegación del recibo">
                     <a class="boton boton-secundario" href="{{ route('receipts.index') }}"><span class="icono icono-volver" aria-hidden="true"></span>Volver a recibos</a>
+                    @if (! $receipt->isFinalConsumer())
                     @can('charges.view')
                         <a class="boton boton-secundario" href="{{ route('students.account', $receipt->student_id) }}"><span class="icono icono-cuenta" aria-hidden="true"></span>Estado de cuenta</a>
                     @endcan
+                    @endif
                     @if (! $receipt->isVoided())
                         @can('receipts.void')
                             <a class="boton boton-peligro" href="{{ route('receipts.void.form', $receipt) }}"><span class="icono icono-anular" aria-hidden="true"></span>Anular recibo</a>
@@ -95,8 +103,15 @@
                     @endif
                     <dl class="ficha ficha-doble">
                         <div><dt>Fecha y hora</dt><dd>{{ $receipt->issued_at->format('d/m/Y H:i') }}</dd></div>
-                        <div><dt>Estudiante</dt><dd>{{ $receipt->student_name }}</dd></div>
-                        <div><dt>DNI</dt><dd>{{ $receipt->formatted_student_dni ?? 'Sin DNI' }}</dd></div>
+                        @if ($receipt->isFinalConsumer())
+                            <div><dt>Cliente</dt><dd>{{ $receipt->student_name }}</dd></div>
+                        @else
+                            <div><dt>Estudiante</dt><dd>{{ $receipt->student_name }}</dd></div>
+                            <div><dt>DNI</dt><dd>{{ $receipt->formatted_student_dni ?? 'Sin DNI' }}</dd></div>
+                        @endif
+                        @if ($receipt->payer_name)
+                            <div><dt>Pagado por</dt><dd>{{ $receipt->payer_name }}</dd></div>
+                        @endif
                     </dl>
                     <div class="tabla-contenedor">
                         <table>

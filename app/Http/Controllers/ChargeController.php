@@ -115,6 +115,8 @@ class ChargeController extends Controller
 
     public function voidForm(Charge $charge): View|RedirectResponse
     {
+        abort_if($charge->isFinalConsumer(), 404);
+
         if ($charge->isVoided()) {
             return $this->backToAccount($charge->student_id)->withErrors(['charge' => self::ALREADY_VOIDED_MESSAGE]);
         }
@@ -130,6 +132,8 @@ class ChargeController extends Controller
 
     public function void(VoidChargeRequest $request, Charge $charge): RedirectResponse
     {
+        abort_if($charge->isFinalConsumer(), 404);
+
         DB::transaction(function () use ($request, $charge): void {
             $locked = Charge::query()->lockForUpdate()->findOrFail($charge->getKey());
 

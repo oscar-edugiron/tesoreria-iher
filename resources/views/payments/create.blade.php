@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -111,7 +117,7 @@
                                     <select id="payment_method" name="payment_method" required>
                                         <option value="">Seleccione</option>
                                         @foreach ($paymentMethods as $method)
-                                            <option value="{{ $method->value }}" @selected(old('payment_method') === $method->value)>{{ $method->value }}</option>
+                                            <option value="{{ $method->value }}" @selected(old('payment_method', count($paymentMethods) === 1 ? $method->value : null) === $method->value)>{{ $method->value }}</option>
                                         @endforeach
                                     </select>
                                 </div>

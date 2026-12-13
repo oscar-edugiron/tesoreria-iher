@@ -36,6 +36,7 @@ class ChargeConceptController extends Controller
             ChargeConcept::create([
                 'name' => $data['name'],
                 'kind' => $data['kind'],
+                'public_price' => $this->publicPrice($data),
             ]);
         } catch (UniqueConstraintViolationException) {
             throw $this->duplicateError($data['name'], $data['kind']);
@@ -54,7 +55,14 @@ class ChargeConceptController extends Controller
         $data = $this->validatedData($request, $chargeConcept);
 
         try {
-            $chargeConcept->update(['name' => $data['name']]);
+            $attributes = ['name' => $data['name']];
+
+            // Si el formulario no trae el precio no se toca; vacío lo quita.
+            if (array_key_exists('public_price', $data)) {
+                $attributes['public_price'] = $this->publicPrice($data);
+            }
+
+            $chargeConcept->update($attributes);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['name' => self::DUPLICATE_NAME_MESSAGE]);
         }
@@ -119,7 +127,41 @@ class ChargeConceptController extends Controller
             ];
         }
 
+        $rules['public_price'] = [
+            'nullable',
+            'bail',
+            'numeric',
+            'decimal:0,2',
+            'min:0.01',
+            'max:99999999.99',
+            function (string $attribute, mixed $value, Closure $fail) use ($request, $current): void {
+                $kind = $current?->kind->value ?? $request->input('kind');
+
+                if ($value !== null && $kind !== ChargeConceptKind::Other->value) {
+                    $fail('Solo los conceptos de tipo Otro tienen precio de venta al público.');
+                }
+            },
+        ];
+        $messages += [
+            'public_price.numeric' => 'El precio de venta al público debe ser un número.',
+            'public_price.decimal' => 'El precio de venta al público debe tener como máximo 2 decimales.',
+            'public_price.min' => 'El precio de venta al público debe ser mayor que cero.',
+            'public_price.max' => 'El precio de venta al público es demasiado grande.',
+        ];
+
         return $request->validate($rules, $messages);
+    }
+
+    /**
+     * El precio validado como cadena con dos decimales, o null si se quita.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function publicPrice(array $data): ?string
+    {
+        $price = $data['public_price'] ?? null;
+
+        return $price === null ? null : bcadd((string) $price, '0', 2);
     }
 
     /**

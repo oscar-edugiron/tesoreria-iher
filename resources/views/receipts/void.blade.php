@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace activo" href="{{ route('receipts.index') }}" aria-current="page"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -73,11 +79,11 @@
                     <dl class="ficha">
                         <dt>Recibo n.º</dt><dd>{{ $receipt->formatted_number }}</dd>
                         <dt>Fecha y hora</dt><dd>{{ $receipt->issued_at->format('d/m/Y H:i') }}</dd>
-                        <dt>Estudiante</dt><dd>{{ $receipt->student_name }}</dd>
+                        <dt>{{ $receipt->isFinalConsumer() ? 'Cliente' : 'Estudiante' }}</dt><dd>{{ $receipt->student_name }}</dd>
                         <dt>Total</dt><dd>{{ $receipt->formatted_total }}</dd>
                         <dt>Forma de pago</dt><dd>{{ $receipt->payment_method->value }}</dd>
                     </dl>
-                    <p class="aviso">Al anular, los cargos de este recibo volverán a quedar pendientes. El número no se reutiliza.</p>
+                    <p class="aviso">@if ($receipt->isFinalConsumer())Al anular, los cargos de esta venta también se anulan con el mismo motivo. El número no se reutiliza.@else Al anular, los cargos de este recibo volverán a quedar pendientes. El número no se reutiliza.@endif</p>
                     @if ($errors->any())
                         <div class="error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
                     @endif

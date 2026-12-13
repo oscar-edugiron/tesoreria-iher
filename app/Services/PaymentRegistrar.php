@@ -5,12 +5,11 @@ namespace App\Services;
 use App\Enums\PaymentMethod;
 use App\Enums\ReceiptStatus;
 use App\Models\Charge;
-use App\Models\Payment;
+use App\Models\DocumentRequest;
 use App\Models\Receipt;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Money;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,9 +22,9 @@ class PaymentRegistrar
 {
     private const INVALID_CHARGES_MESSAGE = 'Seleccione cargos válidos.';
 
-    private const MAX_TOTAL = '99999999.99';
-
     private const TOKEN_MESSAGE = 'No se pudo registrar el pago. Vuelva a cargar el formulario e intente de nuevo.';
+
+    public function __construct(private ReceiptIssuer $issuer) {}
 
     /**
      * Devuelve el recibo emitido. Si el token ya tenía recibo (doble clic o
@@ -38,20 +37,11 @@ class PaymentRegistrar
      */
     public function register(Student $student, array $amounts, PaymentMethod $method, ?string $reference, string $submissionToken, User $receiver): Receipt
     {
-        try {
-            // Hasta 3 intentos: un interbloqueo revierte y repite la transacción;
-            // una ValidationException no se reintenta.
-            return DB::transaction(fn (): Receipt => $this->registerWithinTransaction($student, $amounts, $method, $reference, $submissionToken, $receiver), 3);
-        } catch (UniqueConstraintViolationException $exception) {
-            // Otro envío con el mismo token ganó la carrera: ya hay recibo.
-            $existing = Receipt::query()->where('submission_token', $submissionToken)->first();
-
-            if ($existing === null) {
-                throw $exception;
-            }
-
-            return $this->existingReceipt($student, $existing);
-        }
+        return $this->issuer->transaction(
+            $submissionToken,
+            fn (): Receipt => $this->registerWithinTransaction($student, $amounts, $method, $reference, $submissionToken, $receiver),
+            fn (Receipt $existing): Receipt => $this->existingReceipt($student, $existing),
+        );
     }
 
     /**
@@ -72,7 +62,7 @@ class PaymentRegistrar
         $charges = Charge::query()->whereIn('id', array_keys($amounts))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
         // 2. Reenvío del mismo formulario: se devuelve el recibo ya emitido.
-        $existing = Receipt::query()->where('submission_token', $submissionToken)->first();
+        $existing = $this->issuer->findByToken($submissionToken);
 
         if ($existing !== null) {
             return $this->existingReceipt($student, $existing);
@@ -106,53 +96,27 @@ class PaymentRegistrar
             $total = bcadd($total, $amount, 2);
         }
 
-        if (bccomp($total, self::MAX_TOTAL, 2) > 0) {
+        if (bccomp($total, ReceiptIssuer::MAX_TOTAL, 2) > 0) {
             throw ValidationException::withMessages(['lines' => 'El total del recibo supera el máximo permitido.']);
         }
 
-        // 4. Número correlativo: la fila única del contador se bloquea y, al
-        // estar en esta transacción, una reversión no consume número.
-        $counter = DB::table('receipt_counters')->where('id', 1)->lockForUpdate()->first();
+        // 4. Correlativo y recibo con copia del nombre y DNI, y una línea por cargo.
+        $lines = [];
 
-        if ($counter === null) {
-            throw ValidationException::withMessages(['lines' => 'No se pudo obtener el número de recibo. Contacte al administrador.']);
+        foreach ($amounts as $chargeId => $amount) {
+            $lines[$chargeId] = ['description' => $charges->get($chargeId)->description, 'amount' => $amount];
         }
 
-        $number = (int) $counter->last_number + 1;
-        DB::table('receipt_counters')->where('id', 1)->update(['last_number' => $number, 'updated_at' => now()]);
-
-        // 5. Recibo con copia del nombre y DNI, y una línea por cargo.
-        $receipt = new Receipt([
-            'number' => $number,
+        return $this->issuer->issue([
             'student_id' => $student->getKey(),
             'student_name' => $student->first_names.' '.$student->last_names,
             'student_dni' => $student->dni,
-            'issued_at' => now(),
-            'total' => $total,
-            'payment_method' => $method,
-            'payment_reference' => $reference,
-            'received_by' => $receiver->getKey(),
-            'received_by_name' => $receiver->name,
-            'submission_token' => $submissionToken,
-        ]);
-        $receipt->status = ReceiptStatus::Issued;
-        $receipt->save();
-
-        foreach ($amounts as $chargeId => $amount) {
-            Payment::query()->create([
-                'receipt_id' => $receipt->getKey(),
-                'charge_id' => $chargeId,
-                'description' => $charges->get($chargeId)->description,
-                'amount' => $amount,
-            ]);
-        }
-
-        return $receipt;
+        ], $total, $method, $reference, $submissionToken, $receiver, $lines);
     }
 
     private function existingReceipt(Student $student, Receipt $existing): Receipt
     {
-        if ($existing->student_id !== $student->getKey()) {
+        if ($existing->student_id !== $student->getKey() || DocumentRequest::query()->where('receipt_id', $existing->getKey())->exists()) {
             throw ValidationException::withMessages(['submission_token' => self::TOKEN_MESSAGE]);
         }
 

@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -162,6 +168,29 @@
                                         </tr>
                                     @empty
                                         <tr><td colspan="{{ auth()->user()->canAny(['enrollments.update', 'charges.create']) ? 9 : 8 }}">Sin matrículas registradas.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                @endcan
+                @can('document-requests.view')
+                    <section class="panel" aria-labelledby="solicitudes-documentos">
+                        <h2 id="solicitudes-documentos">Solicitudes de documentos</h2>
+                        <div class="tabla-contenedor">
+                            <table>
+                                <thead><tr><th>Fecha</th><th>Documento</th><th>Recibo</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                                <tbody>
+                                    @forelse ($documentRequests as $documentRequest)
+                                        <tr>
+                                            <td>{{ $documentRequest->created_at->format('d/m/Y') }}</td>
+                                            <td>{{ $documentRequest->chargeConcept->name }}</td>
+                                            <td>{{ $documentRequest->receipt->formatted_number }}@if ($documentRequest->receipt->isVoided()) <span class="insignia insignia-roja">Anulado</span>@endif</td>
+                                            <td><span class="insignia {{ $documentRequest->status->badgeClass() }}">{{ $documentRequest->status->value }}</span></td>
+                                            <td class="celda-acciones"><a class="boton boton-icono" href="{{ route('document-requests.show', $documentRequest) }}" title="Ver" aria-label="Ver"><span class="icono icono-ver" aria-hidden="true"></span><span class="solo-lectores">Ver</span></a></td>
+                                        </tr>
+                                    @empty
+                                        <tr><td class="tabla-vacia" colspan="5">Sin solicitudes de documentos.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>

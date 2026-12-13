@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace" href="{{ route('receipts.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -85,6 +91,7 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="campo"><label for="public_price">Precio de venta al público (opcional, solo tipo Otro)</label><input id="public_price" name="public_price" type="text" inputmode="decimal" value="{{ old('public_price') }}"></div>
                         <div class="acciones">
                             <button class="boton boton-principal" type="submit">Crear concepto de cobro</button>
                             <a class="boton boton-secundario" href="{{ route('charge-concepts.index') }}">Cancelar</a>

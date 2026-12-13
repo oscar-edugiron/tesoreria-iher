@@ -20,7 +20,7 @@ use LogicException;
  * anulación y el estado no son asignables en masa; solo el flujo de anulación
  * los escribe).
  */
-#[Fillable(['number', 'student_id', 'student_name', 'student_dni', 'issued_at', 'total', 'payment_method', 'payment_reference', 'received_by', 'received_by_name', 'submission_token'])]
+#[Fillable(['number', 'student_id', 'student_name', 'student_dni', 'payer_name', 'issued_at', 'total', 'payment_method', 'payment_reference', 'received_by', 'received_by_name', 'submission_token'])]
 class Receipt extends Model
 {
     /** @use HasFactory<ReceiptFactory> */
@@ -72,6 +72,14 @@ class Receipt extends Model
         ];
     }
 
+    /**
+     * Recibo de una venta a consumidor final: no tiene estudiante.
+     */
+    public function isFinalConsumer(): bool
+    {
+        return $this->student_id === null;
+    }
+
     public function isVoided(): bool
     {
         return $this->status === ReceiptStatus::Voided;
@@ -116,6 +124,8 @@ class Receipt extends Model
     }
 
     /**
+     * Nulo en las ventas a consumidor final.
+     *
      * @return BelongsTo<Student, $this>
      */
     public function student(): BelongsTo

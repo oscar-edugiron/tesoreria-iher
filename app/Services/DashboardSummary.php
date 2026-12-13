@@ -77,8 +77,10 @@ class DashboardSummary
      */
     public function outstandingBalance(): string
     {
-        $charged = (string) DB::table('charges')->whereNull('voided_at')->sum('amount');
-        $paid = (string) $this->activePayments()->sum('payments.amount');
+        // Las ventas a consumidor final (cargos sin estudiante) no son saldo
+        // por cobrar.
+        $charged = (string) DB::table('charges')->whereNull('voided_at')->whereNotNull('student_id')->sum('amount');
+        $paid = (string) $this->activePayments()->whereNotNull('charges.student_id')->sum('payments.amount');
 
         return bcsub(bcadd($charged, '0', 2), bcadd($paid, '0', 2), 2);
     }

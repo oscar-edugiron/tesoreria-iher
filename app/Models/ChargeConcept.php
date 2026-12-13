@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'kind', 'is_active'])]
+#[Fillable(['name', 'kind', 'is_active', 'public_price'])]
 class ChargeConcept extends Model
 {
     /** @use HasFactory<ChargeConceptFactory> */
@@ -23,7 +23,7 @@ class ChargeConcept extends Model
      */
     protected function casts(): array
     {
-        return ['kind' => ChargeConceptKind::class, 'is_active' => 'boolean'];
+        return ['kind' => ChargeConceptKind::class, 'is_active' => 'boolean', 'public_price' => 'decimal:2'];
     }
 
     /**
@@ -34,6 +34,19 @@ class ChargeConcept extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Conceptos que se pueden vender al público: tipo Otro, activos y con
+     * precio de venta al público.
+     *
+     * @param  Builder<ChargeConcept>  $query
+     */
+    public function scopeForPublicSale(Builder $query): void
+    {
+        $query->where('kind', ChargeConceptKind::Other->value)
+            ->where('is_active', true)
+            ->whereNotNull('public_price');
     }
 
     /**

@@ -20,6 +20,12 @@
                 @can('receipts.view')
                     <a class="lateral-enlace activo" href="{{ route('receipts.index') }}" aria-current="page"><span class="icono icono-recibos" aria-hidden="true"></span>Recibos</a>
                 @endcan
+                @can('sales.create')
+                    <a class="lateral-enlace" href="{{ route('public-sales.create') }}"><span class="icono icono-cobrar" aria-hidden="true"></span>Venta al público</a>
+                @endcan
+                @can('document-requests.view')
+                    <a class="lateral-enlace" href="{{ route('document-requests.index') }}"><span class="icono icono-matricular" aria-hidden="true"></span>Certificaciones</a>
+                @endcan
                 @canany(['subsedes.manage', 'subsede-contributions.view'])
                     <a class="lateral-enlace" href="{{ route('subsedes.home') }}"><span class="icono icono-subsedes" aria-hidden="true"></span>Subsedes</a>
                 @endcanany
@@ -115,13 +121,19 @@
                             @endif
                             <button class="boton boton-secundario" type="submit"><span class="icono icono-filtro" aria-hidden="true"></span>Buscar</button>
                         </form>
+                        @can('sales.create')
+                            <a class="boton boton-principal" href="{{ route('public-sales.create') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Venta a consumidor final</a>
+                        @endcan
+                        @can('document-requests.view')
+                            <a class="boton boton-secundario" href="{{ route('document-requests.index') }}"><span class="icono icono-recibos" aria-hidden="true"></span>Certificaciones</a>
+                        @endcan
                         @if ($canExport)
                             <a class="boton boton-secundario" href="{{ route('receipts.report', request()->except('page')) }}"><span class="icono icono-imprimir" aria-hidden="true"></span>Imprimir / Guardar PDF</a>
                         @endif
                     </div>
                     <div class="tabla-contenedor">
                         <table>
-                            <thead><tr><th>Número</th><th>Fecha</th><th>Estudiante</th><th class="monto">Total</th><th>Forma de pago</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <thead><tr><th>Número</th><th>Fecha</th><th>Estudiante o cliente</th><th class="monto">Total</th><th>Forma de pago</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
                             <tbody>
                                 @forelse ($receipts as $receipt)
                                     <tr>
