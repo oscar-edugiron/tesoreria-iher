@@ -72,14 +72,30 @@ El resumen del cierre muestra los egresados en total y desglosados por carrera y
 - El listado de matrículas de un año, en el cierre, marca con un aviso las matrículas que no cumplen la regla (carrera en un grado sin carrera, o grado con carrera obligatoria sin carrera), para corregirlas a mano con «Corregir».
 - Corregir la carrera de una matrícula con cargos sigue bloqueado, como hoy, porque las tarifas dependen de la carrera.
 
+## Organización académica precargada
+
+Decidida por el responsable del proyecto el 13 de diciembre de 2026. `GradesAndCareersSeeder` (llamado desde `DatabaseSeeder`) carga en una instalación nueva:
+
+- **Grados**, activos y en este orden, cada uno pasa al siguiente: Primero, Segundo, Tercero, Cuarto, Quinto, Sexto, Séptimo, Octavo, Noveno, Décimo, Undécimo y Duodécimo. Duodécimo es el último grado (egresa). De Primero a Décimo no se lleva carrera; **Undécimo y Duodécimo exigen carrera**.
+- **Carreras**, activas:
+
+| Carrera | Se ofrece en | Egresa en |
+|---|---|---|
+| Bachillerato en Administración de Empresas | Undécimo, Duodécimo | Duodécimo |
+| Bachillerato en Ciencias y Humanidades | Undécimo | Undécimo |
+| Bachillerato Técnico Profesional en Contaduría y Finanzas | Undécimo, Duodécimo | Duodécimo |
+| Bachillerato Técnico Profesional en Informática | Undécimo, Duodécimo | Duodécimo |
+
+Solo actúa si no hay ningún grado ni ninguna carrera: en una base ya configurada no crea ni modifica nada (ni grados, ni carreras, ni matrículas). Jornadas y secciones no se precargan.
+
 ## Configuración inicial al desplegar
 
-La migración no configura nada (ver «Datos existentes»), así que tras migrar el administrador debe hacerlo en Organización académica:
+En una instalación nueva, `php artisan db:seed` deja la organización de la sección anterior. En una base que ya tenía grados o carreras, el administrador la revisa en Organización académica:
 
 1. En **Grados**, marcar «Exige carrera» en Undécimo y en Doceavo (y en cualquier otro grado que la lleve).
 2. En **Carreras**, marcar para cada carrera los grados en que se ofrece («Se ofrece en») y elegir en cuál egresa («Egresa en»).
 
-Si no se hace, matricular en esos grados con carrera se rechaza («La carrera X no se ofrece en el grado Y.»), y el cierre de año marca como incumplidas las matrículas con carrera y no aplica el egreso por carrera. No hay seeder con datos institucionales: la configuración se hace a mano en la base de trabajo.
+Si no se hace, matricular en esos grados con carrera se rechaza («La carrera X no se ofrece en el grado Y.»), y el cierre de año marca como incumplidas las matrículas con carrera y no aplica el egreso por carrera.
 
 ## Permisos
 
