@@ -86,6 +86,15 @@
                         <div class="campo"><label for="name">Nombre</label><input id="name" name="name" type="text" maxlength="100" value="{{ old('name', $chargeConcept->name) }}" required></div>
                         @if ($chargeConcept->kind === \App\Enums\ChargeConceptKind::Other)
                             <div class="campo"><label for="public_price">Precio de venta al público (déjelo vacío para quitarlo)</label><input id="public_price" name="public_price" type="text" inputmode="decimal" value="{{ old('public_price', $chargeConcept->public_price) }}"></div>
+                            <div class="campo">
+                                <label for="public_use">Se cobra en (obligatorio si hay precio)</label>
+                                <select id="public_use" name="public_use">
+                                    <option value="">—</option>
+                                    @foreach ($publicUses as $publicUse)
+                                        <option value="{{ $publicUse->value }}" @selected(old('public_use', $chargeConcept->public_use?->value) === $publicUse->value)>{{ $publicUse->value }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         @endif
                         <div class="acciones">
                             <button class="boton boton-principal" type="submit">Guardar cambios</button>

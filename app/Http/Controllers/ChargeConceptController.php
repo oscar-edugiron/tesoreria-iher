@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ChargeConceptKind;
+use App\Enums\ChargeConceptPublicUse;
 use App\Models\ChargeConcept;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -25,7 +26,7 @@ class ChargeConceptController extends Controller
 
     public function create(): View
     {
-        return view('charge-concepts.create', ['kinds' => ChargeConceptKind::cases()]);
+        return view('charge-concepts.create', ['kinds' => ChargeConceptKind::cases(), 'publicUses' => ChargeConceptPublicUse::cases()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -37,6 +38,7 @@ class ChargeConceptController extends Controller
                 'name' => $data['name'],
                 'kind' => $data['kind'],
                 'public_price' => $this->publicPrice($data),
+                'public_use' => $this->publicUse($data),
             ]);
         } catch (UniqueConstraintViolationException) {
             throw $this->duplicateError($data['name'], $data['kind']);
@@ -47,7 +49,7 @@ class ChargeConceptController extends Controller
 
     public function edit(ChargeConcept $chargeConcept): View
     {
-        return view('charge-concepts.edit', ['chargeConcept' => $chargeConcept]);
+        return view('charge-concepts.edit', ['chargeConcept' => $chargeConcept, 'publicUses' => ChargeConceptPublicUse::cases()]);
     }
 
     public function update(Request $request, ChargeConcept $chargeConcept): RedirectResponse
@@ -57,9 +59,11 @@ class ChargeConceptController extends Controller
         try {
             $attributes = ['name' => $data['name']];
 
-            // Si el formulario no trae el precio no se toca; vacío lo quita.
+            // Si el formulario no trae el precio no se toca; vacío lo quita y
+            // con él se quita el uso.
             if (array_key_exists('public_price', $data)) {
                 $attributes['public_price'] = $this->publicPrice($data);
+                $attributes['public_use'] = $this->publicUse($data);
             }
 
             $chargeConcept->update($attributes);
@@ -142,7 +146,15 @@ class ChargeConceptController extends Controller
                 }
             },
         ];
+        // El uso va siempre junto al precio: obligatorio con precio y prohibido sin él.
+        $rules['public_use'] = filled($request->input('public_price'))
+            ? ['required', 'string', Rule::in(array_column(ChargeConceptPublicUse::cases(), 'value'))]
+            : ['prohibited'];
         $messages += [
+            'public_use.required' => 'Seleccione dónde se cobra el concepto.',
+            'public_use.string' => 'Seleccione un uso válido.',
+            'public_use.in' => 'Seleccione un uso válido.',
+            'public_use.prohibited' => 'Quite el uso: solo se indica cuando el concepto tiene precio de venta al público.',
             'public_price.numeric' => 'El precio de venta al público debe ser un número.',
             'public_price.decimal' => 'El precio de venta al público debe tener como máximo 2 decimales.',
             'public_price.min' => 'El precio de venta al público debe ser mayor que cero.',
@@ -162,6 +174,16 @@ class ChargeConceptController extends Controller
         $price = $data['public_price'] ?? null;
 
         return $price === null ? null : bcadd((string) $price, '0', 2);
+    }
+
+    /**
+     * El uso validado, o null si no hay precio.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function publicUse(array $data): ?string
+    {
+        return $this->publicPrice($data) === null ? null : ($data['public_use'] ?? null);
     }
 
     /**

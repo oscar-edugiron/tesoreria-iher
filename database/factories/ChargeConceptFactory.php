@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\ChargeConceptKind;
+use App\Enums\ChargeConceptPublicUse;
 use App\Models\ChargeConcept;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -64,6 +65,30 @@ class ChargeConceptFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'is_active' => false,
+        ]);
+    }
+
+    /**
+     * Producto de venta al público (tipo Otro, con precio).
+     */
+    public function forSale(string $price = '100.00'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'kind' => ChargeConceptKind::Other,
+            'public_price' => $price,
+            'public_use' => ChargeConceptPublicUse::Sale,
+        ]);
+    }
+
+    /**
+     * Documento que se cobra en certificaciones (tipo Otro, con precio).
+     */
+    public function forDocumentRequest(string $price = '150.00'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'kind' => ChargeConceptKind::Other,
+            'public_price' => $price,
+            'public_use' => ChargeConceptPublicUse::DocumentRequest,
         ]);
     }
 }

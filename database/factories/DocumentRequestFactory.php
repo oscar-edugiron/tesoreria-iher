@@ -26,7 +26,7 @@ class DocumentRequestFactory extends Factory
     {
         return [
             'student_id' => Student::factory(),
-            'charge_concept_id' => ChargeConcept::factory()->other()->state(['public_price' => '150.00']),
+            'charge_concept_id' => ChargeConcept::factory()->forDocumentRequest('150.00'),
             'charge_id' => fn (array $attributes): int => Charge::factory()->create([
                 'student_id' => $attributes['student_id'],
                 'charge_concept_id' => $attributes['charge_concept_id'],

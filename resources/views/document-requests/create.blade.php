@@ -252,6 +252,11 @@
                                         <input id="payment_reference" name="payment_reference" type="text" value="{{ old('payment_reference') }}" maxlength="100">
                                     </div>
                                 </div>
+                                @if ($canVerify)
+                                    <div class="campo">
+                                        <label for="deliver_now"><input id="deliver_now" name="deliver_now" type="checkbox" value="1" @checked(old('deliver_now'))> Ya verifiqué los antecedentes; entregar ahora</label>
+                                    </div>
+                                @endif
                                 <div class="acciones">
                                     <button class="boton boton-principal" type="submit"><span class="icono icono-cobrar" aria-hidden="true"></span>Cobrar y registrar solicitud</button>
                                     <a class="boton boton-secundario" href="{{ route('document-requests.create') }}">Cancelar</a>

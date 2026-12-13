@@ -94,13 +94,13 @@
                     </div>
                     <div class="tabla-contenedor">
                         <table>
-                            <thead><tr><th>Nombre</th><th>Tipo</th><th>Precio al público</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
+                            <thead><tr><th>Nombre</th><th>Tipo</th><th>Precio al público y uso</th><th>Estado</th><th class="columna-acciones">Acciones</th></tr></thead>
                             <tbody>
                                 @forelse ($chargeConcepts as $chargeConcept)
                                     <tr>
                                         <td>{{ $chargeConcept->name }}</td>
                                         <td>{{ $chargeConcept->kind->value }}</td>
-                                        <td>{{ $chargeConcept->public_price === null ? '—' : \App\Support\Money::format($chargeConcept->public_price) }}</td>
+                                        <td>{{ $chargeConcept->public_price === null ? '—' : \App\Support\Money::format($chargeConcept->public_price).' · '.$chargeConcept->public_use?->value }}</td>
                                         <td><span class="insignia {{ $chargeConcept->is_active ? 'insignia-verde' : 'insignia-gris' }}">{{ $chargeConcept->is_active ? 'Activo' : 'Inactivo' }}</span></td>
                                         <td class="celda-acciones acciones-en-linea">
                                             <a class="boton boton-icono" href="{{ route('charge-concepts.edit', $chargeConcept) }}" title="Editar" aria-label="Editar"><span class="icono icono-editar" aria-hidden="true"></span><span class="solo-lectores">Editar</span></a>

@@ -94,6 +94,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
     Route::post('/students/{student}/payments', [PaymentController::class, 'store'])->middleware('can:payments.create')->name('students.payments.store');
     Route::get('/ventas/crear', [PublicSaleController::class, 'create'])->middleware('can:sales.create')->name('public-sales.create');
     Route::post('/ventas', [PublicSaleController::class, 'store'])->middleware('can:sales.create')->name('public-sales.store');
+    Route::post('/ventas/agregar-linea', [PublicSaleController::class, 'addLine'])->middleware('can:sales.create')->name('public-sales.add-line');
     Route::get('/certificaciones', [DocumentRequestController::class, 'index'])->middleware('can:document-requests.view')->name('document-requests.index');
     Route::get('/certificaciones/crear', [DocumentRequestController::class, 'create'])->middleware('can:document-requests.create')->name('document-requests.create');
     Route::post('/certificaciones', [DocumentRequestController::class, 'store'])->middleware('can:document-requests.create')->name('document-requests.store');

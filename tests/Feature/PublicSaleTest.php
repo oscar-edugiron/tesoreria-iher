@@ -31,7 +31,7 @@ class PublicSaleTest extends TestCase
 
     private function shirt(string $price = '250.00', string $name = 'Camisa'): ChargeConcept
     {
-        return ChargeConcept::factory()->other()->create(['name' => $name, 'public_price' => $price]);
+        return ChargeConcept::factory()->forSale($price)->create(['name' => $name]);
     }
 
     /**
@@ -66,6 +66,7 @@ class PublicSaleTest extends TestCase
     {
         $this->get(route('public-sales.create'))->assertRedirect('/login');
         $this->post(route('public-sales.store'), [])->assertRedirect('/login');
+        $this->post(route('public-sales.add-line'), [])->assertRedirect('/login');
     }
 
     public function test_director_cashier_and_users_without_permission_get_forbidden(): void
@@ -100,7 +101,7 @@ class PublicSaleTest extends TestCase
         $admin = $this->administrator();
         $this->shirt('250.00', 'Camisa');
         ChargeConcept::factory()->other()->create(['name' => 'Sin precio']);
-        ChargeConcept::factory()->other()->inactive()->create(['name' => 'Inactivo', 'public_price' => '10.00']);
+        ChargeConcept::factory()->forSale('10.00')->inactive()->create(['name' => 'Inactivo']);
         ChargeConcept::factory()->monthly()->create(['name' => 'Mensualidad']);
 
         $this->actingAs($admin)->get(route('public-sales.create'))
@@ -240,7 +241,7 @@ class PublicSaleTest extends TestCase
         $good = $this->shirt('100.00', 'Buena');
         $conceptId = match ($case) {
             'no-price' => ChargeConcept::factory()->other()->create()->id,
-            'inactive' => ChargeConcept::factory()->other()->inactive()->create(['public_price' => '50.00'])->id,
+            'inactive' => ChargeConcept::factory()->forSale('50.00')->inactive()->create()->id,
             'monthly' => ChargeConcept::factory()->monthly()->create()->id,
             'missing' => 999999,
         };
@@ -261,7 +262,7 @@ class PublicSaleTest extends TestCase
 
         $this->actingAs($admin)->post(route('public-sales.store'), $this->payload([$shirt->id => 1]))->assertSessionHasErrors('lines');
 
-        $shirt->update(['is_active' => true, 'public_price' => null]);
+        $shirt->update(['is_active' => true, 'public_price' => null, 'public_use' => null]);
 
         $this->actingAs($admin)->post(route('public-sales.store'), $this->payload([$shirt->id => 1]))->assertSessionHasErrors('lines');
         $this->nothingWasCreated();
@@ -593,14 +594,14 @@ class PublicSaleTest extends TestCase
         $monthly = ChargeConcept::factory()->monthly()->create();
 
         try {
-            DB::table('charge_concepts')->where('id', $monthly->id)->update(['public_price' => '10.00']);
+            DB::table('charge_concepts')->where('id', $monthly->id)->update(['public_price' => '10.00', 'public_use' => 'Venta al público']);
             $this->fail('Un concepto Mensualidad no puede tener precio de venta al público.');
         } catch (QueryException) {
             $this->assertNull($monthly->fresh()->public_price);
         }
 
         $this->expectException(QueryException::class);
-        ChargeConcept::factory()->other()->create(['public_price' => '0.00']);
+        ChargeConcept::factory()->forSale('0.00')->create();
     }
 
     public function test_final_consumer_charges_and_receipts_cannot_be_edited_or_deleted(): void
@@ -636,7 +637,8 @@ class PublicSaleTest extends TestCase
     {
         $sellable = $this->shirt();
         ChargeConcept::factory()->other()->create();
-        ChargeConcept::factory()->other()->inactive()->create(['public_price' => '5.00']);
+        ChargeConcept::factory()->forSale('5.00')->inactive()->create();
+        ChargeConcept::factory()->forDocumentRequest('9.00')->create();
         ChargeConcept::factory()->books()->create();
 
         $this->assertSame([$sellable->id], ChargeConcept::query()->forPublicSale()->pluck('id')->all());
@@ -647,20 +649,20 @@ class PublicSaleTest extends TestCase
     {
         $admin = $this->administrator();
 
-        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_price' => '350.5'])->assertRedirect(route('charge-concepts.index'));
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_price' => '350.5', 'public_use' => 'Venta al público'])->assertRedirect(route('charge-concepts.index'));
         $concept = ChargeConcept::query()->where('name', 'Uniforme')->firstOrFail();
         $this->assertSame('350.50', $concept->public_price);
 
         $this->actingAs($admin)->get(route('charge-concepts.index'))->assertOk()->assertSee('L 350.50');
         $this->actingAs($admin)->get(route('charge-concepts.edit', $concept))->assertOk()->assertSee('name="public_price"', false)->assertSee('350.50');
 
-        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Uniforme', 'public_price' => '400'])->assertRedirect();
+        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Uniforme', 'public_price' => '400', 'public_use' => 'Venta al público'])->assertRedirect();
         $this->assertSame('400.00', $concept->fresh()->public_price);
 
         $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Uniforme completo'])->assertRedirect();
         $this->assertSame('400.00', $concept->fresh()->public_price);
 
-        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Uniforme completo', 'public_price' => ''])->assertRedirect();
+        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Uniforme completo', 'public_price' => '', 'public_use' => ''])->assertRedirect();
         $this->assertNull($concept->fresh()->public_price);
     }
 
@@ -677,7 +679,7 @@ class PublicSaleTest extends TestCase
     {
         $admin = $this->administrator();
 
-        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_price' => $price])->assertSessionHasErrors('public_price');
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_price' => $price, 'public_use' => 'Venta al público'])->assertSessionHasErrors('public_price');
 
         $this->assertSame(0, ChargeConcept::query()->count());
     }
@@ -686,13 +688,187 @@ class PublicSaleTest extends TestCase
     {
         $admin = $this->administrator();
 
-        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Libros', 'kind' => 'Libros', 'public_price' => '10.00'])->assertSessionHasErrors('public_price');
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Libros', 'kind' => 'Libros', 'public_price' => '10.00', 'public_use' => 'Venta al público'])->assertSessionHasErrors('public_price');
         $this->assertSame(0, ChargeConcept::query()->count());
 
         $monthly = ChargeConcept::factory()->monthly()->create();
-        $this->actingAs($admin)->put(route('charge-concepts.update', $monthly), ['name' => $monthly->name, 'public_price' => '10.00'])->assertSessionHasErrors('public_price');
+        $this->actingAs($admin)->put(route('charge-concepts.update', $monthly), ['name' => $monthly->name, 'public_price' => '10.00', 'public_use' => 'Venta al público'])->assertSessionHasErrors('public_price');
         $this->assertNull($monthly->fresh()->public_price);
 
         $this->actingAs($admin)->get(route('charge-concepts.edit', $monthly))->assertOk()->assertDontSee('name="public_price"', false);
+    }
+
+    private function lineRows(string $html): int
+    {
+        return substr_count($html, '<select name="lines[');
+    }
+
+    public function test_a_certification_is_not_listed_nor_sellable_in_sales(): void
+    {
+        $admin = $this->administrator();
+        $shirt = $this->shirt();
+        $certificate = ChargeConcept::factory()->forDocumentRequest('150.00')->create(['name' => 'Certificación de estudios']);
+
+        $this->actingAs($admin)->get(route('public-sales.create'))->assertOk()->assertSee('Camisa')->assertDontSee('Certificación de estudios');
+
+        $this->actingAs($admin)->post(route('public-sales.store'), $this->payload([$certificate->id => 1]))->assertSessionHasErrors('lines');
+        $this->actingAs($admin)->post(route('public-sales.store'), $this->payload([$shirt->id => 1, $certificate->id => 1]))->assertSessionHasErrors('lines');
+        $this->nothingWasCreated();
+    }
+
+    public function test_a_product_is_not_listed_nor_accepted_in_document_requests(): void
+    {
+        $admin = $this->administrator();
+        $shirt = $this->shirt();
+        ChargeConcept::factory()->forDocumentRequest('150.00')->create(['name' => 'Certificación de estudios']);
+
+        $this->actingAs($admin)->get(route('document-requests.create', ['new' => 1]))->assertOk()->assertSee('Certificación de estudios')->assertDontSee('Camisa');
+
+        $this->actingAs($admin)->post(route('document-requests.store'), [
+            'first_names' => 'Ana', 'last_names' => 'Reyes', 'charge_concept_id' => $shirt->id,
+            'payment_method' => 'Efectivo', 'submission_token' => (string) Str::uuid(),
+        ])->assertSessionHasErrors('charge_concept_id');
+        $this->assertSame(0, Student::query()->count());
+        $this->assertSame(0, Receipt::query()->count());
+    }
+
+    public function test_the_scopes_separate_sales_from_document_requests(): void
+    {
+        $shirt = $this->shirt();
+        $certificate = ChargeConcept::factory()->forDocumentRequest()->create();
+
+        $this->assertSame([$shirt->id], ChargeConcept::query()->forPublicSale()->pluck('id')->all());
+        $this->assertSame([$certificate->id], ChargeConcept::query()->forDocumentRequest()->pluck('id')->all());
+    }
+
+    public function test_the_concept_form_requires_the_use_with_a_price_and_forbids_it_without_one(): void
+    {
+        $admin = $this->administrator();
+
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_price' => '10.00'])
+            ->assertSessionHasErrors(['public_use' => 'Seleccione dónde se cobra el concepto.']);
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_use' => 'Venta al público'])
+            ->assertSessionHasErrors(['public_use' => 'Quite el uso: solo se indica cuando el concepto tiene precio de venta al público.']);
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Uniforme', 'kind' => 'Otro', 'public_price' => '10.00', 'public_use' => 'Otra cosa'])
+            ->assertSessionHasErrors('public_use');
+        $this->assertSame(0, ChargeConcept::query()->count());
+
+        $this->actingAs($admin)->post(route('charge-concepts.store'), ['name' => 'Constancia', 'kind' => 'Otro', 'public_price' => '10.00', 'public_use' => 'Certificaciones'])
+            ->assertSessionHasNoErrors();
+        $concept = ChargeConcept::query()->firstOrFail();
+        $this->assertSame('Certificaciones', $concept->public_use->value);
+
+        $this->actingAs($admin)->get(route('charge-concepts.index'))->assertOk()->assertSee('L 10.00')->assertSee('Certificaciones');
+        $this->actingAs($admin)->get(route('charge-concepts.edit', $concept))->assertOk()->assertSee('name="public_use"', false);
+
+        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Constancia', 'public_price' => '10.00', 'public_use' => 'Venta al público'])->assertSessionHasNoErrors();
+        $this->assertSame('Venta al público', $concept->fresh()->public_use->value);
+
+        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Constancia', 'public_price' => '', 'public_use' => 'Venta al público'])->assertSessionHasErrors('public_use');
+        $this->actingAs($admin)->put(route('charge-concepts.update', $concept), ['name' => 'Constancia', 'public_price' => '', 'public_use' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($concept->fresh()->public_price);
+        $this->assertNull($concept->fresh()->public_use);
+    }
+
+    public function test_database_requires_price_and_use_to_go_together(): void
+    {
+        $concept = ChargeConcept::factory()->other()->create();
+
+        foreach ([['public_price' => '10.00'], ['public_use' => 'Venta al público'], ['public_price' => '10.00', 'public_use' => 'Otra']] as $values) {
+            try {
+                DB::table('charge_concepts')->where('id', $concept->id)->update($values);
+                $this->fail('La base debe exigir precio y uso juntos.');
+            } catch (QueryException) {
+                $this->assertNull($concept->fresh()->public_use);
+            }
+        }
+    }
+
+    public function test_the_sale_form_shows_a_single_line_by_default(): void
+    {
+        $admin = $this->administrator();
+        $this->shirt();
+
+        $html = $this->actingAs($admin)->get(route('public-sales.create'))->assertOk()->assertSee('Agregar otro producto')->assertSee(route('public-sales.add-line'), false)->getContent();
+
+        $this->assertSame(1, $this->lineRows($html));
+    }
+
+    public function test_adding_a_line_redirects_and_keeps_what_was_chosen(): void
+    {
+        $admin = $this->administrator();
+        $shirt = $this->shirt();
+        $token = (string) Str::uuid();
+
+        $this->actingAs($admin)->post(route('public-sales.add-line'), $this->payload([$shirt->id => 3], ['submission_token' => $token, 'buyer_name' => 'Marta']))
+            ->assertRedirect(route('public-sales.create'));
+
+        $html = $this->actingAs($admin)->get(route('public-sales.create'))->assertOk()->getContent();
+
+        $this->assertSame(2, $this->lineRows($html));
+        $this->assertStringContainsString('value="'.$token.'"', $html);
+        $this->assertStringContainsString('value="Marta"', $html);
+        $this->assertStringContainsString('name="lines[0][quantity]" value="3"', $html);
+        $this->assertMatchesRegularExpression('/<option value="'.$shirt->id.'" selected>/', $html);
+        $this->assertSame(0, Receipt::query()->count());
+        $this->assertSame(0, Charge::query()->count());
+    }
+
+    public function test_the_sale_registers_normally_after_adding_a_line(): void
+    {
+        $admin = $this->administrator();
+        $shirt = $this->shirt();
+        $cap = $this->shirt('80.00', 'Gorra');
+        $payload = $this->payload([$shirt->id => 2]);
+        $payload['lines'][] = ['charge_concept_id' => '', 'quantity' => ''];
+
+        $this->actingAs($admin)->post(route('public-sales.add-line'), $payload);
+        $this->actingAs($admin)->post(route('public-sales.store'), $payload)->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Receipt::query()->count());
+        $this->assertSame(1, Charge::query()->count());
+        $this->assertSame('500.00', Receipt::query()->firstOrFail()->total);
+        $this->assertNotNull($cap);
+    }
+
+    public function test_the_line_count_is_capped_at_the_maximum(): void
+    {
+        $admin = $this->administrator();
+        $this->shirt();
+        $lines = array_fill(0, 10, ['charge_concept_id' => '', 'quantity' => '']);
+
+        $this->actingAs($admin)->post(route('public-sales.add-line'), ['lines' => $lines])->assertRedirect(route('public-sales.create'));
+        $html = $this->actingAs($admin)->get(route('public-sales.create'))->assertOk()->getContent();
+
+        $this->assertSame(10, $this->lineRows($html));
+        $this->assertStringNotContainsString('Agregar otro producto', $html);
+
+        $this->actingAs($admin)->post(route('public-sales.add-line'), ['lines' => 'basura'])->assertRedirect(route('public-sales.create'));
+        $this->assertSame(1, $this->lineRows($this->actingAs($admin)->get(route('public-sales.create'))->getContent()));
+    }
+
+    public function test_the_rows_are_kept_after_a_validation_error(): void
+    {
+        $admin = $this->administrator();
+        $shirt = $this->shirt();
+        $payload = $this->payload([$shirt->id => 1]);
+        $payload['lines'][] = ['charge_concept_id' => $shirt->id, 'quantity' => '0'];
+        $payload['lines'][] = ['charge_concept_id' => '', 'quantity' => ''];
+        $payload['payment_method'] = '';
+
+        $this->actingAs($admin)->from(route('public-sales.create'))->post(route('public-sales.store'), $payload)->assertSessionHasErrors();
+        $html = $this->actingAs($admin)->get(route('public-sales.create'))->getContent();
+
+        // Se conservan las filas que escribió la persona, también las vacías.
+        $this->assertSame(3, $this->lineRows($html));
+    }
+
+    public function test_adding_a_line_requires_the_sales_permission(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        foreach ([User::factory()->create()->assignRole('Directora'), User::factory()->create()->assignRole('Cajero'), $this->userWith(['receipts.view'])] as $user) {
+            $this->actingAs($user)->post(route('public-sales.add-line'), ['lines' => []])->assertForbidden();
+        }
     }
 }

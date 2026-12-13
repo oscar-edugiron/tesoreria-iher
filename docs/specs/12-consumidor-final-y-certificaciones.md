@@ -1,6 +1,6 @@
 # Consumidor final y certificaciones de exestudiantes
 
-> **Estado: DISEÑO APROBADO.** Pedido por la encargada de tesorería; especificación aprobada por el responsable del proyecto el 13 de diciembre de 2026. Las preguntas F1–F4 siguen pendientes y se implementan con los supuestos indicados.
+> **Estado: DISEÑO APROBADO.** Pedido por la encargada de tesorería; especificación aprobada por el responsable del proyecto el 13 de diciembre de 2026. Las preguntas F1–F4 siguen pendientes y se implementan con los supuestos indicados. El 13 de diciembre de 2026 el usuario pidió tres ajustes, marcados en el texto como «Ajuste 1», «Ajuste 2» y «Ajuste 3»: separar productos de certificaciones, una sola fila en la venta con «Agregar otro producto» y entregar de una vez al registrar.
 
 ## Objetivo
 
@@ -39,8 +39,11 @@ Queda fuera:
 | Columna nueva | Tipo | Regla |
 |---|---|---|
 | `public_price` | decimal(10,2), nulo | Precio de venta al público. Solo en conceptos de tipo `Otro`; mayor que cero (CHECK). |
+| `public_use` | varchar(30), nulo | **Ajuste 1.** Dónde se cobra el concepto: `Venta al público` o `Certificaciones` (enum `ChargeConceptPublicUse`). CHECK: `public_price` y `public_use` son ambos nulos o ambos con valor, y el uso es uno de los dos valores. |
 
-Un concepto se puede vender o cobrar como documento cuando es de tipo `Otro`, está activo y tiene `public_price`.
+Un concepto se puede **vender** cuando es de tipo `Otro`, está activo, tiene `public_price` y su uso es `Venta al público`. Se puede **cobrar como documento** cuando cumple lo mismo con uso `Certificaciones`. Un producto no sale en certificaciones y una certificación no sale en ventas; el servidor lo rechaza aunque se manipule el formulario.
+
+La migración del ajuste rellena los conceptos que ya tenían precio: si el nombre contiene «certific» o «constancia» pasan a `Certificaciones`; el resto, a `Venta al público`. «Conceptos de cobro» tiene el campo «Se cobra en» junto al precio: obligatorio si hay precio, prohibido si no lo hay, y al quitar el precio se quita también el uso. El índice muestra el uso junto al precio.
 
 ### `charges`
 
@@ -89,7 +92,7 @@ El grado y la carrera declarados son texto libre y no claves del catálogo: desc
 
 Pantalla «Venta a consumidor final», con permiso `sales.create`:
 
-1. Hasta 10 líneas, cada una con concepto vendible y cantidad. El precio unitario y el total por línea se muestran a partir del concepto.
+1. Hasta 10 líneas, cada una con concepto vendible y cantidad. El precio unitario se muestra a partir del concepto. **Ajuste 2:** la pantalla muestra una sola fila y el botón «Agregar otro producto» (`POST /ventas/agregar-linea`, permiso `sales.create`) recarga el formulario con una fila más, sin JavaScript, conservando lo elegido y el token del formulario. No registra ni valida nada; el botón desaparece al llegar a 10 filas. Las filas vacías se ignoran al registrar.
 2. Nombre del comprador, opcional. Sin él, el recibo dice «Consumidor final».
 3. Forma de pago (hoy solo Efectivo) y referencia opcional.
 4. Al guardar, en una transacción y con el `submission_token` del formulario:
@@ -106,10 +109,11 @@ Pantalla «Certificaciones», con `document-requests.view` para el listado y `do
 1. **Buscar** por DNI o nombre en `students`. Salen estudiantes actuales, anteriores o solicitantes previos, con sus matrículas reales si las tienen.
 2. **Elegir** uno de los encontrados o **crear la persona** con nombres, apellidos, DNI opcional (único, como hoy) y teléfono opcional. Si ya hay otra persona con los mismos nombres y apellidos, se muestran y hay que marcar «Es una persona diferente» para crearla.
 3. **Datos de la solicitud:**
-   - tipo de documento: concepto con `public_price`;
+   - tipo de documento: concepto con `public_price` y uso `Certificaciones`;
    - año, grado y carrera declarados, y observaciones;
    - pagador, si es otro;
-   - forma de pago.
+   - forma de pago;
+   - **Ajuste 3:** casilla opcional «Ya verifiqué los antecedentes; entregar ahora», visible solo con `document-requests.verify`.
 4. **Un solo envío,** en una transacción con `submission_token`, crea:
    - la persona, si es nueva;
    - el cargo sin matrícula a nombre de la persona, al precio del concepto;
@@ -117,6 +121,8 @@ Pantalla «Certificaciones», con `document-requests.view` para el listado y `do
    - la solicitud en estado `Pendiente de verificación`.
 
    El recibo lleva el nombre y DNI de la persona y, si lo hay, «Pagado por: …».
+
+   **Ajuste 3:** si la casilla va marcada, en la misma transacción y después del cobro la solicitud queda Verificada y luego Entregada, con `verified_by`/`delivered_by` del usuario actual y estado final `Entregada`. Usa las mismas reglas de verificar y entregar (el cargo ya está pagado). Si llega marcada y el usuario no tiene `document-requests.verify`, se rechaza con error de validación y no se registra nada. El doble envío con el mismo token devuelve la solicitud ya registrada. El mensaje de éxito es «Solicitud registrada, verificada y entregada. Recibo n.º X.». Sin la casilla, la solicitud queda Pendiente de verificación.
 5. **Listado** de solicitudes con búsqueda y filtro por estado. La ficha muestra datos declarados, recibo y estado.
 6. **Cambios de estado,** con `document-requests.verify`:
    - **Verificar:** solo desde Pendiente. Puede enlazar una matrícula real del mismo estudiante.
@@ -145,7 +151,7 @@ Pantalla «Certificaciones», con `document-requests.view` para el listado y `do
 | `sales.create` | Registrar ventas a consumidor final |
 | `document-requests.view` | Ver solicitudes de documentos |
 | `document-requests.create` | Registrar solicitudes con su cobro y crear la persona si no existe |
-| `document-requests.verify` | Verificar, rechazar y entregar |
+| `document-requests.verify` | Verificar, rechazar y entregar, y marcar «entregar ahora» al registrar |
 
 Configurar `public_price` exige el permiso actual de conceptos de cobro, y anular, `receipts.void`. Por ahora solo los recibe el Administrador.
 
@@ -171,4 +177,8 @@ Configurar `public_price` exige el permiso actual de conceptos de cobro, y anula
 9. Anular una venta anula sus cargos; anular el recibo de una certificación deja su cargo pendiente.
 10. Los reportes diario, de período y de concepto, y el panel, incluyen ventas y certificaciones; los saldos pendientes y la matriz por grado no muestran cargos sin estudiante.
 11. Sin el permiso correspondiente, cada acción responde 403, también para Directora y Cajero.
-12. Los cobros a estudiantes y todas las pruebas existentes siguen igual.
+12. Una certificación no aparece ni se puede vender en ventas; un producto no aparece ni se acepta en certificaciones (ajuste 1).
+13. El formulario de conceptos exige «Se cobra en» con precio y lo rechaza sin precio (ajuste 1).
+14. La venta muestra una fila; «Agregar otro producto» agrega una conservando lo elegido, hasta 10, sin registrar nada y solo con `sales.create` (ajuste 2).
+15. Con la casilla «entregar ahora» y `document-requests.verify`, la solicitud queda Entregada con el usuario como verificador y entregador; sin el permiso se rechaza y no se crea nada; sin casilla queda Pendiente; el doble envío no duplica (ajuste 3).
+16. Los cobros a estudiantes y todas las pruebas existentes siguen igual.

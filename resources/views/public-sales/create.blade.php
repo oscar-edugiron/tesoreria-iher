@@ -97,13 +97,17 @@
                     </section>
                     <form method="POST" action="{{ route('public-sales.store') }}">
                         @csrf
-                        <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
+                        <input type="hidden" name="submission_token" value="{{ old('submission_token', $submissionToken) }}">
+                        @php
+                            $oldLines = old('lines');
+                            $lineCount = min($maxLines, max(1, (int) session('sale_line_count', 1), is_array($oldLines) ? count($oldLines) : 0));
+                        @endphp
                         <section class="panel" aria-label="Líneas de la venta">
                             <div class="tabla-contenedor">
                                 <table>
                                     <thead><tr><th>Concepto</th><th class="monto">Cantidad</th></tr></thead>
                                     <tbody>
-                                        @for ($index = 0; $index < $maxLines; $index++)
+                                        @for ($index = 0; $index < $lineCount; $index++)
                                             <tr>
                                                 <td>
                                                     <select name="lines[{{ $index }}][charge_concept_id]" aria-label="Concepto de la línea {{ $index + 1 }}">
@@ -142,6 +146,10 @@
                             </div>
                             <div class="acciones">
                                 <button class="boton boton-principal" type="submit"><span class="icono icono-cobrar" aria-hidden="true"></span>Registrar venta</button>
+                                @if ($lineCount < $maxLines)
+                                    {{-- Va después de «Registrar venta» para que Enter en un campo registre la venta. --}}
+                                    <button class="boton boton-secundario" type="submit" formaction="{{ route('public-sales.add-line') }}" formnovalidate><span class="icono icono-mas" aria-hidden="true"></span>Agregar otro producto</button>
+                                @endif
                                 <a class="boton boton-secundario" href="{{ route('receipts.index') }}">Cancelar</a>
                             </div>
                         </section>

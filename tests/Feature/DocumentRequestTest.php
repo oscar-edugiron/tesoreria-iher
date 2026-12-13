@@ -36,7 +36,7 @@ class DocumentRequestTest extends TestCase
 
     private function certificate(string $price = '150.00', string $name = 'Certificado de estudios'): ChargeConcept
     {
-        return ChargeConcept::factory()->other()->create(['name' => $name, 'public_price' => $price]);
+        return ChargeConcept::factory()->forDocumentRequest($price)->create(['name' => $name]);
     }
 
     /**
@@ -333,7 +333,7 @@ class DocumentRequestTest extends TestCase
         $admin = $this->administrator();
         $concepts = [
             ChargeConcept::factory()->other()->create(['name' => 'Sin precio']),
-            ChargeConcept::factory()->other()->inactive()->create(['name' => 'Inactivo', 'public_price' => '10.00']),
+            ChargeConcept::factory()->forDocumentRequest('10.00')->inactive()->create(['name' => 'Inactivo']),
             ChargeConcept::factory()->monthly()->create(['name' => 'Mensualidad']),
         ];
 
@@ -684,7 +684,7 @@ class DocumentRequestTest extends TestCase
         $this->travelTo(Carbon::parse('2027-03-15 10:00:00'));
         $admin = $this->administrator();
         $concept = $this->certificate('150.00', 'Certificado de estudios');
-        $shirt = ChargeConcept::factory()->other()->create(['name' => 'Camisa', 'public_price' => '75.00']);
+        $shirt = ChargeConcept::factory()->forSale('75.00')->create(['name' => 'Camisa']);
         $summary = app(DashboardSummary::class);
 
         $this->actingAs($admin)->post(route('document-requests.store'), $this->payload($concept, $this->newPerson()));
@@ -822,5 +822,77 @@ class DocumentRequestTest extends TestCase
 
         $this->actingAs($onlyCreate)->post(route('document-requests.store'), $this->payload($concept, $this->newPerson(['first_names' => 'Otra', 'last_names' => 'Persona'])))
             ->assertRedirect(route('document-requests.create'));
+    }
+
+    public function test_delivering_now_leaves_the_request_verified_and_delivered_by_the_user(): void
+    {
+        $admin = $this->administrator();
+        $concept = $this->certificate();
+
+        $this->actingAs($admin)->post(route('document-requests.store'), $this->payload($concept, $this->newPerson(['deliver_now' => '1'])))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', fn (string $status): bool => str_contains($status, 'registrada, verificada y entregada'));
+
+        $request = DocumentRequest::query()->firstOrFail();
+        $this->assertSame(DocumentRequestStatus::Delivered, $request->status);
+        $this->assertSame($admin->id, $request->verified_by);
+        $this->assertSame($admin->id, $request->delivered_by);
+        $this->assertNotNull($request->verified_at);
+        $this->assertNotNull($request->delivered_at);
+        $this->assertSame(1, Receipt::query()->count());
+        $this->assertSame('150.00', Receipt::query()->firstOrFail()->total);
+    }
+
+    public function test_without_the_checkbox_the_request_stays_pending(): void
+    {
+        $admin = $this->administrator();
+
+        $this->actingAs($admin)->post(route('document-requests.store'), $this->payload($this->certificate(), $this->newPerson(['deliver_now' => '0'])))->assertSessionHasNoErrors();
+
+        $request = DocumentRequest::query()->firstOrFail();
+        $this->assertSame(DocumentRequestStatus::PendingVerification, $request->status);
+        $this->assertNull($request->verified_by);
+        $this->assertNull($request->delivered_by);
+    }
+
+    public function test_delivering_now_without_the_verify_permission_is_rejected_and_nothing_is_created(): void
+    {
+        $creator = $this->userWith(['document-requests.create']);
+
+        $this->actingAs($creator)->post(route('document-requests.store'), $this->payload($this->certificate(), $this->newPerson(['deliver_now' => '1'])))
+            ->assertSessionHasErrors(['deliver_now' => 'No tiene permiso para verificar y entregar solicitudes.']);
+
+        $this->assertSame(0, Student::query()->count());
+        $this->nothingWasCreated();
+    }
+
+    public function test_the_deliver_now_checkbox_is_only_shown_with_the_verify_permission(): void
+    {
+        $this->certificate();
+        $creator = $this->userWith(['document-requests.create']);
+        $verifier = $this->userWith(['document-requests.create', 'document-requests.verify']);
+
+        $this->actingAs($creator)->get(route('document-requests.create', ['new' => 1]))->assertOk()->assertDontSee('name="deliver_now"', false);
+        $this->actingAs($verifier)->get(route('document-requests.create', ['new' => 1]))->assertOk()
+            ->assertSee('name="deliver_now"', false)->assertSee('Ya verifiqué los antecedentes; entregar ahora');
+    }
+
+    public function test_submitting_twice_with_deliver_now_does_not_duplicate_nor_fail(): void
+    {
+        $admin = $this->administrator();
+        $payload = $this->payload($this->certificate(), $this->newPerson(['dni' => '0601198501234', 'deliver_now' => '1']));
+
+        $this->actingAs($admin)->post(route('document-requests.store'), $payload)->assertSessionHasNoErrors();
+        $first = DocumentRequest::query()->firstOrFail();
+
+        $this->actingAs($admin)->post(route('document-requests.store'), $payload)
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('document-requests.show', $first))
+            ->assertSessionHas('status', fn (string $status): bool => str_contains($status, 'ya estaba registrada'));
+
+        $this->assertSame(1, DocumentRequest::query()->count());
+        $this->assertSame(1, Receipt::query()->count());
+        $this->assertSame(1, Charge::query()->count());
+        $this->assertSame(DocumentRequestStatus::Delivered, $first->fresh()->status);
     }
 }

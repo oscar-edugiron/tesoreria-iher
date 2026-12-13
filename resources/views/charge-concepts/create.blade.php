@@ -92,6 +92,15 @@
                             </select>
                         </div>
                         <div class="campo"><label for="public_price">Precio de venta al público (opcional, solo tipo Otro)</label><input id="public_price" name="public_price" type="text" inputmode="decimal" value="{{ old('public_price') }}"></div>
+                        <div class="campo">
+                            <label for="public_use">Se cobra en (obligatorio si hay precio)</label>
+                            <select id="public_use" name="public_use">
+                                <option value="">—</option>
+                                @foreach ($publicUses as $publicUse)
+                                    <option value="{{ $publicUse->value }}" @selected(old('public_use') === $publicUse->value)>{{ $publicUse->value }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div class="acciones">
                             <button class="boton boton-principal" type="submit">Crear concepto de cobro</button>
                             <a class="boton boton-secundario" href="{{ route('charge-concepts.index') }}">Cancelar</a>

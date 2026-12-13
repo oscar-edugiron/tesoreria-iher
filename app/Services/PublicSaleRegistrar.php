@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ChargeConceptKind;
+use App\Enums\ChargeConceptPublicUse;
 use App\Enums\PaymentMethod;
 use App\Models\Charge;
 use App\Models\ChargeConcept;
@@ -78,6 +79,7 @@ class PublicSaleRegistrar
             if ($concept === null
                 || $concept->kind !== ChargeConceptKind::Other
                 || ! $concept->is_active
+                || $concept->public_use !== ChargeConceptPublicUse::Sale
                 || $concept->public_price === null
                 || bccomp($concept->public_price, '0', 2) <= 0) {
                 throw ValidationException::withMessages(['lines' => self::NOT_SELLABLE_MESSAGE]);

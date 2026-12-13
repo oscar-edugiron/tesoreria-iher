@@ -9,6 +9,7 @@ use App\Services\PublicSaleRegistrar;
 use App\Support\Money;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class PublicSaleController extends Controller
@@ -26,6 +27,20 @@ class PublicSaleController extends Controller
             'paymentMethods' => PaymentMethod::cases(),
             'submissionToken' => (string) Str::uuid(),
         ]);
+    }
+
+    /**
+     * Vuelve al formulario con una fila más, conservando lo ya escrito. No
+     * valida ni registra nada.
+     */
+    public function addLine(Request $request): RedirectResponse
+    {
+        $lines = $request->input('lines');
+        $count = is_array($lines) ? count($lines) : 0;
+
+        return redirect()->route('public-sales.create')
+            ->withInput($request->except('_token'))
+            ->with('sale_line_count', min($count + 1, PublicSaleRegistrar::MAX_LINES));
     }
 
     public function store(StorePublicSaleRequest $request, PublicSaleRegistrar $registrar): RedirectResponse

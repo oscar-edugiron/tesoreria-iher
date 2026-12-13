@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ChargeConceptKind;
+use App\Enums\ChargeConceptPublicUse;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\ReceiptStatus;
@@ -44,16 +45,17 @@ class DocumentRequestRegistrar
      *
      * @param  array{first_names: string, last_names: string, dni?: ?string, phone?: ?string}|null  $newPerson  datos de la persona nueva, si no se elige una existente
      * @param  array{year?: ?int, grade?: ?string, career?: ?string, notes?: ?string}  $declared  datos declarados, sin verificar
+     * @param  bool  $deliverNow  si quien registra ya verificó los antecedentes, la solicitud queda Verificada y Entregada en la misma transacción
      *
      * @throws ValidationException
      */
-    public function register(?Student $existing, ?array $newPerson, ChargeConcept $concept, array $declared, ?string $payerName, ?string $payerDni, PaymentMethod $method, ?string $reference, string $token, User $user): DocumentRequest
+    public function register(?Student $existing, ?array $newPerson, ChargeConcept $concept, array $declared, ?string $payerName, ?string $payerDni, PaymentMethod $method, ?string $reference, string $token, User $user, bool $deliverNow = false): DocumentRequest
     {
         $created = null;
 
         $receipt = $this->issuer->transaction(
             $token,
-            function () use (&$created, $existing, $newPerson, $concept, $declared, $payerName, $payerDni, $method, $reference, $token, $user): Receipt {
+            function () use (&$created, $existing, $newPerson, $concept, $declared, $payerName, $payerDni, $method, $reference, $token, $user, $deliverNow): Receipt {
                 $found = $this->issuer->findByToken($token);
 
                 if ($found !== null) {
@@ -62,7 +64,7 @@ class DocumentRequestRegistrar
                     return $found;
                 }
 
-                $created = $this->registerWithinTransaction($existing, $newPerson, $concept, $declared, $payerName, $payerDni, $method, $reference, $token, $user);
+                $created = $this->registerWithinTransaction($existing, $newPerson, $concept, $declared, $payerName, $payerDni, $method, $reference, $token, $user, $deliverNow);
 
                 return $created->receipt;
             },
@@ -80,7 +82,7 @@ class DocumentRequestRegistrar
      * @param  array{first_names: string, last_names: string, dni?: ?string, phone?: ?string}|null  $newPerson
      * @param  array{year?: ?int, grade?: ?string, career?: ?string, notes?: ?string}  $declared
      */
-    private function registerWithinTransaction(?Student $existing, ?array $newPerson, ChargeConcept $concept, array $declared, ?string $payerName, ?string $payerDni, PaymentMethod $method, ?string $reference, string $token, User $user): DocumentRequest
+    private function registerWithinTransaction(?Student $existing, ?array $newPerson, ChargeConcept $concept, array $declared, ?string $payerName, ?string $payerDni, PaymentMethod $method, ?string $reference, string $token, User $user, bool $deliverNow): DocumentRequest
     {
         if (($existing === null) === ($newPerson === null)) {
             throw ValidationException::withMessages(['student_id' => 'Elija una persona existente o registre una nueva.']);
@@ -93,6 +95,7 @@ class DocumentRequestRegistrar
         if ($locked === null
             || $locked->kind !== ChargeConceptKind::Other
             || ! $locked->is_active
+            || $locked->public_use !== ChargeConceptPublicUse::DocumentRequest
             || $locked->public_price === null
             || bccomp($locked->public_price, '0', 2) <= 0) {
             throw ValidationException::withMessages(['charge_concept_id' => self::NOT_AVAILABLE_MESSAGE]);
@@ -146,6 +149,12 @@ class DocumentRequestRegistrar
         $request->status = DocumentRequestStatus::PendingVerification;
         $request->save();
 
+        if ($deliverNow) {
+            // El cargo ya está pagado por el recibo recién emitido.
+            $this->markVerified($request, $user, null);
+            $this->markDelivered($request, $user);
+        }
+
         return $request;
     }
 
@@ -186,20 +195,8 @@ class DocumentRequestRegistrar
     {
         return DB::transaction(function () use ($request, $user, $enrollment): DocumentRequest {
             $locked = $this->lock($request);
-            $this->requireStatus($locked, DocumentRequestStatus::PendingVerification, 'Solo se puede verificar una solicitud pendiente de verificación.');
 
-            if ($enrollment !== null && $enrollment->student_id !== $locked->student_id) {
-                throw ValidationException::withMessages(['enrollment_id' => 'La matrícula no pertenece a esta persona.']);
-            }
-
-            $locked->forceFill([
-                'status' => DocumentRequestStatus::Verified,
-                'verified_enrollment_id' => $enrollment?->getKey(),
-                'verified_at' => now(),
-                'verified_by' => $user->getKey(),
-            ])->save();
-
-            return $locked;
+            return $this->markVerified($locked, $user, $enrollment);
         }, 3);
     }
 
@@ -240,17 +237,52 @@ class DocumentRequestRegistrar
     {
         return DB::transaction(function () use ($request, $user): DocumentRequest {
             $locked = $this->lock($request);
-            $this->requireStatus($locked, DocumentRequestStatus::Verified, 'Solo se puede entregar una solicitud verificada.');
-            $this->requirePaid($locked);
 
-            $locked->forceFill([
-                'status' => DocumentRequestStatus::Delivered,
-                'delivered_at' => now(),
-                'delivered_by' => $user->getKey(),
-            ])->save();
-
-            return $locked;
+            return $this->markDelivered($locked, $user);
         }, 3);
+    }
+
+    /**
+     * Pendiente -> Verificada sobre una solicitud ya bloqueada (o recién creada).
+     *
+     * @throws ValidationException
+     */
+    private function markVerified(DocumentRequest $locked, User $user, ?Enrollment $enrollment): DocumentRequest
+    {
+        $this->requireStatus($locked, DocumentRequestStatus::PendingVerification, 'Solo se puede verificar una solicitud pendiente de verificación.');
+
+        if ($enrollment !== null && $enrollment->student_id !== $locked->student_id) {
+            throw ValidationException::withMessages(['enrollment_id' => 'La matrícula no pertenece a esta persona.']);
+        }
+
+        $locked->forceFill([
+            'status' => DocumentRequestStatus::Verified,
+            'verified_enrollment_id' => $enrollment?->getKey(),
+            'verified_at' => now(),
+            'verified_by' => $user->getKey(),
+        ])->save();
+
+        return $locked;
+    }
+
+    /**
+     * Verificada -> Entregada sobre una solicitud ya bloqueada (o recién
+     * creada); exige el cobro al día.
+     *
+     * @throws ValidationException
+     */
+    private function markDelivered(DocumentRequest $locked, User $user): DocumentRequest
+    {
+        $this->requireStatus($locked, DocumentRequestStatus::Verified, 'Solo se puede entregar una solicitud verificada.');
+        $this->requirePaid($locked);
+
+        $locked->forceFill([
+            'status' => DocumentRequestStatus::Delivered,
+            'delivered_at' => now(),
+            'delivered_by' => $user->getKey(),
+        ])->save();
+
+        return $locked;
     }
 
     /**

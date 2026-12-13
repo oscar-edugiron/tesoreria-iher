@@ -74,6 +74,7 @@ class StoreDocumentRequestRequest extends FormRequest
             'dni' => ['nullable', 'bail', 'string', 'regex:/^\d+$/', 'digits:13', $this->isResubmission() ? Rule::unique('students', 'dni')->whereNull('id') : Rule::unique('students', 'dni')],
             'phone' => ['nullable', 'string', 'max:20'],
             'confirm_different' => ['nullable', 'boolean'],
+            'deliver_now' => ['nullable', 'boolean'],
             'charge_concept_id' => ['required', 'bail', 'integer', 'min:1', 'max:999999999999999999', 'exists:charge_concepts,id'],
             'declared_year' => ['nullable', 'integer', 'between:1950,'.now()->year],
             'declared_grade' => ['nullable', 'string', 'max:100'],
@@ -96,6 +97,11 @@ class StoreDocumentRequestRequest extends FormRequest
     public function after(): array
     {
         return [
+            function (Validator $validator): void {
+                if ($this->boolean('deliver_now') && ! $this->user()?->can('document-requests.verify')) {
+                    $validator->errors()->add('deliver_now', 'No tiene permiso para verificar y entregar solicitudes.');
+                }
+            },
             function (Validator $validator): void {
                 if ($this->filled('student_id') || $this->isResubmission() || $validator->errors()->hasAny(['first_names', 'last_names', 'student_id'])) {
                     return;
@@ -165,6 +171,7 @@ class StoreDocumentRequestRequest extends FormRequest
             'phone.string' => 'El teléfono debe ser texto.',
             'phone.max' => 'El teléfono no puede superar los 20 caracteres.',
             'confirm_different.boolean' => 'La confirmación no es válida.',
+            'deliver_now.boolean' => 'La casilla de entrega no es válida.',
             'charge_concept_id.required' => 'Seleccione el tipo de documento.',
             'charge_concept_id.integer' => 'Seleccione un tipo de documento válido.',
             'charge_concept_id.min' => 'Seleccione un tipo de documento válido.',

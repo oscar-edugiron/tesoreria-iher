@@ -85,7 +85,7 @@ class DocumentRequestController extends Controller
             'person' => $person,
             'creatingNewPerson' => $creatingNewPerson && $person === null,
             'sameNames' => $sameNames,
-            'concepts' => ChargeConcept::query()->forPublicSale()->orderBy('name')->orderBy('id')->get()
+            'concepts' => ChargeConcept::query()->forDocumentRequest()->orderBy('name')->orderBy('id')->get()
                 ->map(fn (ChargeConcept $concept): array => [
                     'id' => $concept->getKey(),
                     'name' => $concept->name,
@@ -95,6 +95,7 @@ class DocumentRequestController extends Controller
             'submissionToken' => (string) Str::uuid(),
             'maxYear' => now()->year,
             'canViewEnrollments' => $request->user()->can('enrollments.view'),
+            'canVerify' => $request->user()->can('document-requests.verify'),
         ]);
     }
 
@@ -134,11 +135,12 @@ class DocumentRequestController extends Controller
             $data['payment_reference'] ?? null,
             $data['submission_token'],
             $request->user(),
+            $request->boolean('deliver_now'),
         );
 
         $number = $documentRequest->receipt->number;
         $message = $documentRequest->wasRecentlyCreated
-            ? "Solicitud registrada. Recibo n.º {$number}."
+            ? ($request->boolean('deliver_now') ? "Solicitud registrada, verificada y entregada. Recibo n.º {$number}." : "Solicitud registrada. Recibo n.º {$number}.")
             : "Esta solicitud ya estaba registrada. Recibo n.º {$number}.";
 
         // Quien puede ver solicitudes va a la ficha (con el botón del recibo);
